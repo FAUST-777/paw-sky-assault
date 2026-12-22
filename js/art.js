@@ -78,4 +78,12 @@ A.flash = (src, key) => {
 A.enemy = (id, def) => A.sprite(def.kind === 'dog' ? A.DOG : A.CAT, def.pal, 'en_' + id);
 A.ship = () => A.sprite(A.SHIP, null, 'ship');
 A.crown = () => A.sprite(A.CROWN, null, 'crown');
+// 《貓狗裝盔甲》Boss 圖：G.BOSS_PIXELS[id] = [寬, 高, base64 RGBA]
+A.boss = id => {
+  const key = 'boss_' + id; if (cache[key]) return cache[key];
+  const [w, h, raw] = G.BOSS_PIXELS[id];
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').putImageData(new ImageData(Uint8ClampedArray.from(atob(raw), ch => ch.charCodeAt(0)), w, h), 0, 0);
+  return (cache[key] = c);
+};
 })();

@@ -1,4 +1,4 @@
-# 喵汪鐵甲空戰 PAW SKY ASSAULT
+# 飛機旅行 PLANE TRIP
 
 像素風縱向射擊：往上飛、擊落穿盔甲的貓狗軍團、打倒關底 Boss 進下一關。
 

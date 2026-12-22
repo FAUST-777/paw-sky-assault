@@ -2,7 +2,7 @@
 window.G = window.G || {};
 (function () {
 const D = G.D, A = G.A, t = G.t;
-const W = D.W, H = D.H, SC = 2, BOSS_SC = 5;
+const W = D.W, H = D.H, SC = 2, BOSS_SC = 2;
 const cv = document.getElementById('cv'), x = cv.getContext('2d');
 x.imageSmoothingEnabled = false;
 
@@ -52,9 +52,9 @@ function spawnWave() {
 }
 function spawnBoss() {
   const b = D.BOSSES[(R.stage - 1) % D.BOSSES.length];
-  const img = A.sprite(b.kind === 'dog' ? A.DOG : A.CAT, b.pal, 'boss_' + b.n);
+  const img = A.boss(b.id);
   const hp = Math.ceil(b.hp * hpMul());
-  R.boss = { d: b, img, w: img.width * BOSS_SC, h: img.height * BOSS_SC, x: W / 2, y: -60, hp, max: hp, age: 0, shot: 1.5, a: 0, hit: 0, mode: 0 };
+  R.boss = { d: b, img, w: img.width * BOSS_SC, h: img.height * BOSS_SC, x: W / 2, y: -70, hp, max: hp, age: 0, shot: 1.5, a: 0, hit: 0, mode: 0 };
   R.phase = 'boss';
 }
 
@@ -190,16 +190,16 @@ game.step = dt => {
   const bs = R.boss;
   if (bs && bs.hp > 0) {
     bs.age += dt; bs.hit = Math.max(0, bs.hit - dt);
-    if (bs.y < 80) bs.y += 50 * dt;
+    if (bs.y < 100) bs.y += 50 * dt;
     else {
       bs.x = W / 2 + Math.sin(bs.age * 0.7) * (W / 2 - bs.w / 2 - 6);
       const rage = bs.hp < bs.max / 2 ? 0.65 : 1, by = bs.y + bs.h / 2 - 8;
       let pat = bs.d.pattern; if (pat === 'mix') pat = Math.floor(bs.age / 4) % 2 ? 'spiral' : 'fan';
       bs.shot -= dt;
       if (bs.shot <= 0) {
-        if (pat === 'fan') { const a0 = aim(bs.x, by), n = 7 + Math.min(4, R.stage); for (let i = 0; i < n; i++) eShot(bs.x, by, a0 + (i - (n - 1) / 2) * 0.16, 95, bs.d.pal.m); bs.shot = 1.25 * rage; }
-        else if (pat === 'spiral') { bs.a += 0.42; for (let k = 0; k < 3; k++) eShot(bs.x, by, bs.a + k * Math.PI * 2 / 3, 80, k % 2 ? '#00e5ff' : bs.d.pal.m); bs.shot = 0.13 * rage; }
-        else if (pat === 'rain') { eShot(bs.x - bs.w / 2 + Math.random() * bs.w, by, Math.PI / 2 + (Math.random() - 0.5) * 0.6, 70 + Math.random() * 50, bs.d.pal.l); if (Math.random() < 0.18) for (let i = -1; i <= 1; i++) eShot(bs.x, by, aim(bs.x, by) + i * 0.2, 110, '#ff2e88'); bs.shot = 0.2 * rage; }
+        if (pat === 'fan') { const a0 = aim(bs.x, by), n = 7 + Math.min(4, R.stage); for (let i = 0; i < n; i++) eShot(bs.x, by, a0 + (i - (n - 1) / 2) * 0.16, 95, bs.d.col); bs.shot = 1.25 * rage; }
+        else if (pat === 'spiral') { bs.a += 0.42; for (let k = 0; k < 3; k++) eShot(bs.x, by, bs.a + k * Math.PI * 2 / 3, 80, k % 2 ? '#00e5ff' : bs.d.col); bs.shot = 0.13 * rage; }
+        else if (pat === 'rain') { eShot(bs.x - bs.w / 2 + Math.random() * bs.w, by, Math.PI / 2 + (Math.random() - 0.5) * 0.6, 70 + Math.random() * 50, bs.d.col); if (Math.random() < 0.18) for (let i = -1; i <= 1; i++) eShot(bs.x, by, aim(bs.x, by) + i * 0.2, 110, '#ff2e88'); bs.shot = 0.2 * rage; }
       }
     }
     if (hitBox(p, bs.x, bs.y, bs.w * 0.7, bs.h * 0.7)) hurtPlayer();
@@ -222,7 +222,7 @@ game.step = dt => {
 function bossDown() {
   const bs = R.boss;
   R.score += 1000 * R.stage; R.energy = D.ENERGY_MAX; R.ebullets.length = 0; R.shake = 0.6;
-  for (let i = 0; i < 6; i++) boom(bs.x + (Math.random() - 0.5) * bs.w, bs.y + (Math.random() - 0.5) * bs.h, bs.d.pal.m, 20);
+  for (let i = 0; i < 6; i++) boom(bs.x + (Math.random() - 0.5) * bs.w, bs.y + (Math.random() - 0.5) * bs.h, bs.d.col, 20);
   popText(bs.x, bs.y, '+' + 1000 * R.stage, '#ffe600');
   R.enemies.forEach(e => { boom(e.x, e.y, e.d.pal.m, 8); }); R.enemies.length = 0;
   R.phase = 'clear'; R.phaseT = 0;
@@ -253,9 +253,8 @@ function draw() {
   R.enemies.forEach(e => { const img = e.hit > 0 ? A.flash(e.img, 'f_' + e.id) : e.img; x.drawImage(img, Math.round(e.x - e.w / 2), Math.round(e.y - e.h / 2), e.w, e.h); });
   const bs = R.boss;
   if (bs && bs.hp > 0) {
-    const img = bs.hit > 0 ? A.flash(bs.img, 'fb_' + bs.d.n) : bs.img, cr = A.crown();
+    const img = bs.hit > 0 ? A.flash(bs.img, 'fb_' + bs.d.id) : bs.img;
     x.drawImage(img, Math.round(bs.x - bs.w / 2), Math.round(bs.y - bs.h / 2), bs.w, bs.h);
-    x.drawImage(cr, Math.round(bs.x - cr.width * 2.5), Math.round(bs.y - bs.h / 2 - cr.height * 5 + 6), cr.width * 5, cr.height * 5);
     // Boss 血條
     x.fillStyle = '#12002b'; x.fillRect(10, 24, W - 20, 10);
     x.fillStyle = '#ff2e88'; x.fillRect(12, 26, (W - 24) * bs.hp / bs.max, 6);

@@ -1,4 +1,4 @@
-// 喵汪鐵甲空戰 — 數值、名稱集中在這裡
+// 飛機旅行 — 數值、名稱集中在這裡
 window.G = window.G || {};
 (function () {
 const D = G.D = {};
@@ -21,12 +21,23 @@ D.ENEMIES = {
   shibaTank:  { n: '重甲柴犬', kind: 'dog', hp: 14, sp: 28, score: 400, pal: { m: '#ffd000', l: '#fff3a0', f: '#e8913a' }, move: 'down', shoot: 1.6, big: true },
 };
 
-// Boss 依關卡輪替；hp 會乘上關卡倍率
+// Boss 沿用《貓狗裝盔甲》的 14 隻王（像素圖在 js/boss-pixels.js，從 meowoof-knights 複製）
+//   依那款遊戲的等級順序輪替；col＝子彈顏色；hp 會乘上關卡倍率
 D.BOSSES = [
-  { n: '橘貓大元帥', kind: 'cat', hp: 160, pal: { m: '#ff4d00', l: '#ffb38a', f: '#ffa733' }, pattern: 'fan' },
-  { n: '哈士奇鐵壁將軍', kind: 'dog', hp: 200, pal: { m: '#4d6bff', l: '#b3c1ff', f: '#ddd' }, pattern: 'spiral' },
-  { n: '黑貓暗影女王', kind: 'cat', hp: 240, pal: { m: '#9b30ff', l: '#dcb3ff', f: '#333' }, pattern: 'rain' },
-  { n: '柴犬黃金霸王', kind: 'dog', hp: 280, pal: { m: '#ffd000', l: '#fff3a0', f: '#e8913a' }, pattern: 'mix' },
+  { id: 'treant',     n: '老樹精',         hp: 150, col: '#d3a261', pattern: 'fan' },
+  { id: 'catcher',    n: '捕狗大隊長',     hp: 160, col: '#ca9a65', pattern: 'rain' },
+  { id: 'witch',      n: '黑森林魔女',     hp: 170, col: '#b574dd', pattern: 'spiral' },
+  { id: 'croc',       n: '泥沼鱷魚',       hp: 180, col: '#c8b286', pattern: 'fan' },
+  { id: 'frogking',   n: '沼澤巨蛙王',     hp: 190, col: '#a6cc51', pattern: 'rain' },
+  { id: 'bigworm',    n: '沙漠大沙蟲',     hp: 200, col: '#c9824e', pattern: 'mix' },
+  { id: 'hydra',      n: '迷霧三頭蛇',     hp: 210, col: '#83d83f', pattern: 'spiral' },
+  { id: 'lavacrab',   n: '熔岩巨蟹',       hp: 220, col: '#e45335', pattern: 'fan' },
+  { id: 'firespider', n: '火焰蜘蛛女王',   hp: 230, col: '#fa662e', pattern: 'rain' },
+  { id: 'lich',       n: '巫妖王',         hp: 240, col: '#9c72d9', pattern: 'spiral' },
+  { id: 'tortoise',   n: '火山巨龜',       hp: 260, col: '#d9753b', pattern: 'mix' },
+  { id: 'mspider',    n: '機械大蜘蛛',     hp: 270, col: '#b17cec', pattern: 'rain' },
+  { id: 'thor',       n: '機器雷神機甲',   hp: 290, col: '#659ddd', pattern: 'mix' },
+  { id: 'cerberus',   n: '機械地獄三頭犬', hp: 310, col: '#e25d3c', pattern: 'spiral' },
 ];
 
 // 每關背景配色（大膽撞色）

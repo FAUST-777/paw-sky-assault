@@ -105,11 +105,11 @@ function profileModal() {
 function settingsModal() {
   modal(`<h2>⚙ ${t('系統設定')}</h2>
     <div class="sgroup"><div class="slabel">🔇 ${t('聲音')}</div><p class="muted small">${t('目前版本沒有音樂和音效。')}</p></div>
-    <div class="sgroup"><div class="slabel">☕ ${t('支持作者')}</div><p class="muted small">${t('喜歡這款遊戲的話，歡迎抖內請作者喝杯咖啡，讓喵汪鐵甲隊繼續飛下去！')}</p>${donateBtn()}${otherGames()}</div>
+    <div class="sgroup"><div class="slabel">☕ ${t('支持作者')}</div><p class="muted small">${t('喜歡這款遊戲的話，歡迎抖內請作者喝杯咖啡，讓飛機旅行繼續飛下去！')}</p>${donateBtn()}${otherGames()}</div>
     <div class="sgroup"><div class="slabel">👤 ${t('飛行員')}</div><div class="wrow"><button data-rename>✏️ ${t('修改名字')}</button></div></div>
     <div class="sgroup"><div class="slabel">🔮 ${t('神秘模式')}</div><div class="wrow"><input id="secretCode" type="password" autocomplete="off" placeholder="${esc(t('輸入密碼'))}"><button class="primary" data-secret>${t('確定')}</button></div></div>
     <div class="sgroup"><div class="slabel">🗑️ ${t('重置遊戲紀錄')}</div><div class="wrow"><button class="danger" data-hardreset>${t('清除所有進度，重新開始')}</button></div></div>
-    <div class="sgroup"><div class="slabel">📄 ${t('製作')}</div><p class="muted small">${t('角色、怪物、背景全部由程式繪製的像素圖。')}</p></div>
+    <div class="sgroup"><div class="slabel">📄 ${t('製作')}</div><p class="muted small">${t('角色、小怪、背景由程式繪製的像素圖；關底 Boss 沿用作者另一款遊戲《貓狗裝盔甲》的 Boss。')}</p></div>
     <div class="brow"><button class="primary" data-close>${t('關閉')}</button></div>`);
 }
 
