@@ -4,7 +4,7 @@
 - 開工前：`git fetch`，切到 `dev` 並拉到最新（`git checkout dev && git pull`）。
 - 每次改完：commit 後 push 到 `dev`。
 - 不要直接 push `main`：用戶說「上版／上板／部署」才把 `dev` 合併進 `main` 並 push（main 自動部署到 Vercel；`vercel.json` 關掉了 dev 分支部署）。
-- 正式網址：尚未接 Vercel（預計 paw-sky-assault.vercel.app，用戶回家用的電腦再接）
+- 正式網址：https://paw-sky-assault.vercel.app（Vercel 已連 GitHub，push main 自動部署）
 - 不要 push `claude/` 開頭的分支。
 
 ## 每輪改動
@@ -17,3 +17,4 @@
 - 驗證：puppeteer 用 file:// 載入 `index.html`，只檢查 page error／console error 與腳本斷言，**不截圖**。`G.game.step(dt)` 可以直接快轉模擬。
 - 畫面文字用 `G.t('繁中原文')`，目前只有繁中。
 - 神秘模式密碼 `D.SECRET_CODE`。
+- 第 4 輪：背景＝`js/terrain.js`（地面借《貓狗裝盔甲》地表配色 `D.BIOMES`，每關依 Boss 區域 `D.STAGE_BIOME`，上方柔和天空漸層＋雲）。敵方子彈一律 `D.EBULLET` 洋紅，地形／粒子／掉落物不要用這個色系。分數＝台幣（`S.money` 錢包，`R.score` 本局），整備有「商店」分頁：部件 `price`（`need` 到了才上架，`S.owned`）、子彈 Power 保底 `S.powerLv`（`D.POWER_SHOP`）。部件副能力：機頭 critDmg、翅膀 atk 攻速、尾翼 crit 暴率。

@@ -8,61 +8,68 @@ D.SAVE_KEY = 'pawsky_v1';
 D.NAME_MAX = 12;                  // 中文算 2、英文算 1
 
 D.W = 240; D.H = 400;             // 邏輯解析度（像素放大顯示）
-D.PLAYER = { fire: 0.16, inv: 1.4, dodgeInv: 0.4 };
+D.PLAYER = { fire: 0.16, inv: 1.4, dodgeInv: 0.4 };   // fire＝攻速 100% 時的射擊間隔（秒）
 D.DODGE_MIN = 1; D.DODGE_MAX = 50;   // 閃避率上下限（%）
 
 // 第 3 輪：飛機部件。nose 機頭＝子彈傷害、body 機身＝愛心數、wing 翅膀＝速度、tail 尾翼＝閃避率
 //   need＝要先通過第幾關才解鎖（0＝一開始就有）；pal＝像素圖配色 a 主色 l 亮色；px＝像素圖
 //   組裝：機頭 5×5 在上、機身 5×7 在中、左右翅膀 6×5（只畫左邊，右邊鏡像）、尾翼 11×3 在下
 D.PART_TYPES = [
-  { k: 'nose', n: '機頭', stat: '子彈傷害', i: '💥' },
-  { k: 'body', n: '機身', stat: '愛心', i: '❤' },
-  { k: 'wing', n: '翅膀', stat: '速度', i: '💨' },
-  { k: 'tail', n: '尾翼', stat: '閃避率', i: '🌀' },
+  { k: 'nose', n: '機頭', stat: '子彈傷害、暴傷', i: '💥' },
+  { k: 'body', n: '機身', stat: '最大HP（愛心）', i: '❤' },
+  { k: 'wing', n: '翅膀', stat: '速度、攻速', i: '💨' },
+  { k: 'tail', n: '尾翼', stat: '閃避、暴率', i: '🌀' },
 ];
 D.PARTS = {
   nose: [
-    { id: 'n1', n: '標準機頭', dmg: 10, need: 0, pal: { a: '#00e5ff', l: '#bff9ff' }, px: ['..k..', '.kak.', '.kwk.', 'kalak', 'kaaak'] },
-    { id: 'n2', n: '尖刺機頭', dmg: 14, need: 1, pal: { a: '#ff3b3b', l: '#ffb3b3' }, px: ['..k..', '..k..', '.kak.', 'kawak', 'kaaak'] },
-    { id: 'n3', n: '雙管機頭', dmg: 18, need: 3, pal: { a: '#ffd000', l: '#fff3a0' }, px: ['k...k', 'ka.ak', 'kakak', 'kawak', 'kaaak'] },
-    { id: 'n4', n: '巨砲機頭', dmg: 24, need: 6, pal: { a: '#ff2e88', l: '#ffa8d0' }, px: ['.kkk.', 'kawak', 'kawak', 'kalak', 'kaaak'] },
+    { id: 'n1', critDmg: 150, price: 0, n: '標準機頭', dmg: 10, need: 0, pal: { a: '#00e5ff', l: '#bff9ff' }, px: ['..k..', '.kak.', '.kwk.', 'kalak', 'kaaak'] },
+    { id: 'n2', critDmg: 165, price: 8000, n: '尖刺機頭', dmg: 14, need: 1, pal: { a: '#ff3b3b', l: '#ffb3b3' }, px: ['..k..', '..k..', '.kak.', 'kawak', 'kaaak'] },
+    { id: 'n3', critDmg: 180, price: 30000, n: '雙管機頭', dmg: 18, need: 3, pal: { a: '#ffd000', l: '#fff3a0' }, px: ['k...k', 'ka.ak', 'kakak', 'kawak', 'kaaak'] },
+    { id: 'n4', critDmg: 200, price: 90000, n: '巨砲機頭', dmg: 24, need: 6, pal: { a: '#ff2e88', l: '#ffa8d0' }, px: ['.kkk.', 'kawak', 'kawak', 'kalak', 'kaaak'] },
   ],
   body: [
-    { id: 'b1', n: '輕型機身', hearts: 3, need: 0, pal: { a: '#e8e8ff', l: '#ffffff' }, px: ['kalak', 'kaeak', 'kaeak', 'kalak', 'kaaak', 'kalak', '.kak.'] },
-    { id: 'b2', n: '標準機身', hearts: 4, need: 1, pal: { a: '#ff7a00', l: '#ffc080' }, px: ['kalak', 'kaeak', 'kaeak', 'kaaak', 'kylyk', 'kaaak', 'kaaak'] },
-    { id: 'b3', n: '裝甲機身', hearts: 5, need: 3, pal: { a: '#3ad13a', l: '#a8ff8a' }, px: ['klalk', 'keeek', 'kaeak', 'klalk', 'kaaak', 'kalak', 'kaaak'] },
-    { id: 'b4', n: '要塞機身', hearts: 6, need: 6, pal: { a: '#8a3dff', l: '#cfa8ff' }, px: ['kkkkk', 'keeek', 'keeek', 'kakak', 'kalak', 'kakak', 'kaaak'] },
+    { id: 'b1', price: 0, n: '輕型機身', hearts: 3, need: 0, pal: { a: '#e8e8ff', l: '#ffffff' }, px: ['kalak', 'kaeak', 'kaeak', 'kalak', 'kaaak', 'kalak', '.kak.'] },
+    { id: 'b2', price: 8000, n: '標準機身', hearts: 4, need: 1, pal: { a: '#ff7a00', l: '#ffc080' }, px: ['kalak', 'kaeak', 'kaeak', 'kaaak', 'kylyk', 'kaaak', 'kaaak'] },
+    { id: 'b3', price: 30000, n: '裝甲機身', hearts: 5, need: 3, pal: { a: '#3ad13a', l: '#a8ff8a' }, px: ['klalk', 'keeek', 'kaeak', 'klalk', 'kaaak', 'kalak', 'kaaak'] },
+    { id: 'b4', price: 90000, n: '要塞機身', hearts: 6, need: 6, pal: { a: '#8a3dff', l: '#cfa8ff' }, px: ['kkkkk', 'keeek', 'keeek', 'kakak', 'kalak', 'kakak', 'kaaak'] },
   ],
   wing: [
-    { id: 'w1', n: '直翼', speed: 120, need: 0, pal: { a: '#ffd000', l: '#fff3a0' }, px: ['.....k', '..kkak', 'kaaaak', 'kllllk', 'kkkkkk'] },
-    { id: 'w2', n: '後掠翼', speed: 150, need: 1, pal: { a: '#00b8d9', l: '#8ff4ff' }, px: ['....kk', '...kak', '..kaak', '.kalak', 'kkkkkk'] },
-    { id: 'w3', n: '三角翼', speed: 180, need: 3, pal: { a: '#ff2e88', l: '#ffa8d0' }, px: ['.....k', '....kk', '...kak', '.kaalk', 'kaaaak'] },
-    { id: 'w4', n: '噴射翼', speed: 210, need: 6, pal: { a: '#7dff4f', l: '#d4ffbd' }, px: ['.....k', 'kk..kk', 'kakkak', 'kaaaak', 'kokkok'] },
+    { id: 'w1', atk: 100, price: 0, n: '直翼', speed: 120, need: 0, pal: { a: '#ffd000', l: '#fff3a0' }, px: ['.....k', '..kkak', 'kaaaak', 'kllllk', 'kkkkkk'] },
+    { id: 'w2', atk: 110, price: 8000, n: '後掠翼', speed: 150, need: 1, pal: { a: '#00b8d9', l: '#8ff4ff' }, px: ['....kk', '...kak', '..kaak', '.kalak', 'kkkkkk'] },
+    { id: 'w3', atk: 125, price: 30000, n: '三角翼', speed: 180, need: 3, pal: { a: '#ff2e88', l: '#ffa8d0' }, px: ['.....k', '....kk', '...kak', '.kaalk', 'kaaaak'] },
+    { id: 'w4', atk: 140, price: 90000, n: '噴射翼', speed: 210, need: 6, pal: { a: '#7dff4f', l: '#d4ffbd' }, px: ['.....k', 'kk..kk', 'kakkak', 'kaaaak', 'kokkok'] },
   ],
   tail: [
-    { id: 't1', n: '標準尾翼', dodge: 1, need: 0, pal: { a: '#00e5ff', l: '#bff9ff' }, px: ['...kaaak...', '..kalllak..', '...kkkkk...'] },
-    { id: 't2', n: 'V型尾翼', dodge: 10, need: 1, pal: { a: '#ffd000', l: '#fff3a0' }, px: ['.k.kaaak.k.', 'kak.kak.kak', '.kkkkkkkkk.'] },
-    { id: 't3', n: '雙垂尾', dodge: 25, need: 3, pal: { a: '#ff7a00', l: '#ffc080' }, px: ['ka.kaaak.ak', 'kak.kak.kak', 'kkk.kkk.kkk'] },
-    { id: 't4', n: '幻影尾翼', dodge: 50, need: 6, pal: { a: '#c28cff', l: '#f0e0ff' }, px: ['kaakaaakaak', '.klk.k.klk.', '..k.kkk.k..'] },
+    { id: 't1', crit: 5, price: 0, n: '標準尾翼', dodge: 1, need: 0, pal: { a: '#00e5ff', l: '#bff9ff' }, px: ['...kaaak...', '..kalllak..', '...kkkkk...'] },
+    { id: 't2', crit: 10, price: 8000, n: 'V型尾翼', dodge: 10, need: 1, pal: { a: '#ffd000', l: '#fff3a0' }, px: ['.k.kaaak.k.', 'kak.kak.kak', '.kkkkkkkkk.'] },
+    { id: 't3', crit: 15, price: 30000, n: '雙垂尾', dodge: 25, need: 3, pal: { a: '#ff7a00', l: '#ffc080' }, px: ['ka.kaaak.ak', 'kak.kak.kak', 'kkk.kkk.kkk'] },
+    { id: 't4', crit: 20, price: 90000, n: '幻影尾翼', dodge: 50, need: 6, pal: { a: '#c28cff', l: '#f0e0ff' }, px: ['kaakaaakaak', '.klk.k.klk.', '..k.kkk.k..'] },
   ],
 };
+// 第 4 輪：部件加上副能力（機頭 critDmg 暴傷%、翅膀 atk 攻速%、尾翼 crit 暴率%）與 price 商店售價（台幣），need 關卡到了才能買
+D.CRIT_MAX = 60;
 D.DEFAULT_LOADOUT = { nose: 'n1', body: 'b1', wing: 'w1', tail: 't1', skills: ['skill1', 'skill2', 'skill3'] };
 D.SKILL_SLOTS = 3;
 D.POWER_MAX = 5;
+// 第 4 輪：分數改成台幣（D.MONEY 前綴），整備的商店可買部件與「子彈 Power 保底」：每關開局至少這個等級、被打中也不會掉到它以下
+D.MONEY = 'NT$';
+D.POWER_SHOP = [0, 0, 6000, 20000, 50000, 120000];   // 索引＝保底等級，值＝升到這級的價格
 D.STAGE_LEN = 38;                 // 每關幾秒後出 Boss
 D.ENERGY_MAX = 100;
 D.ELITE_HP_MUL = 10;               // 精英／Boss 血量用「傷害點數」計算（機頭標準傷害 10）               // 技能能量（第一版只累積，技能之後補）
 
 // 敵人：pal＝盔甲配色；kind＝cat/dog 造型；第 3 輪起一般小怪一發就死，elite 精英才看 hp（×ELITE_HP_MUL）
 D.ENEMIES = {
-  catSoldier: { n: '鐵甲貓兵', kind: 'cat', hp: 3, sp: 55, score: 100, pal: { m: '#ff2e88', l: '#ff9ccc', f: '#ffb347' }, move: 'down', shoot: 0 },
+  catSoldier: { n: '鐵甲貓兵', kind: 'cat', hp: 3, sp: 55, score: 100, pal: { m: '#ff7a00', l: '#ffc080', f: '#ffb347' }, move: 'down', shoot: 0 },
   dogSoldier: { n: '鐵甲狗兵', kind: 'dog', hp: 4, sp: 45, score: 120, pal: { m: '#00b8d9', l: '#8ff4ff', f: '#c98b4f' }, move: 'zig', shoot: 2.4 },
   catDiver:   { n: '俯衝貓忍', kind: 'cat', hp: 2, sp: 120, score: 150, pal: { m: '#7dff4f', l: '#d4ffbd', f: '#666' }, move: 'dive', shoot: 0 },
   shibaTank:  { n: '重甲柴犬', kind: 'dog', hp: 14, elite: true, sp: 28, score: 400, pal: { m: '#ffd000', l: '#fff3a0', f: '#e8913a' }, move: 'down', shoot: 1.6, big: true },
 };
 
 // Boss 沿用《貓狗裝盔甲》的 14 隻王（像素圖在 js/boss-pixels.js，從 meowoof-knights 複製）
-//   依那款遊戲的等級順序輪替；col＝子彈顏色；hp 會乘上關卡倍率
+//   依那款遊戲的等級順序輪替；col＝Boss 代表色（第 4 輪起子彈不用它，統一 D.EBULLET）；hp 會乘上關卡倍率
+// 第 4 輪：敵方子彈一律同一種顏色（洋紅＋白芯＋深色外框），地形、粒子特效、掉落物都不用這個色系，玩家一眼分得出來
+D.EBULLET = { fill: '#ff2bf0', core: '#ffffff', edge: '#12002b' };
 D.BOSSES = [
   { id: 'treant',     n: '老樹精',         hp: 1500, col: '#d3a261', pattern: 'fan' },
   { id: 'catcher',    n: '捕狗大隊長',     hp: 1600, col: '#ca9a65', pattern: 'rain' },
@@ -80,13 +87,21 @@ D.BOSSES = [
   { id: 'cerberus',   n: '機械地獄三頭犬', hp: 3100, col: '#e25d3c', pattern: 'spiral' },
 ];
 
-// 每關背景配色（大膽撞色）
-D.SKY = [
-  { top: '#2b0066', bot: '#ff2e88', star: '#ffe600', cloud: '#ff7ac0' },
-  { top: '#001a4d', bot: '#00c2a8', star: '#ffffff', cloud: '#5effd8' },
-  { top: '#3d0030', bot: '#ff7a00', star: '#ffe600', cloud: '#ffb066' },
-  { top: '#0b0033', bot: '#7d00ff', star: '#7dff4f', cloud: '#c28cff' },
-];
+// 第 4 輪：地面＋天空。ground＝《貓狗裝盔甲》js/terrain.js 的地表三色（base／surface／detail），
+//   sky＝上方天空漸層色，cloud＝雲色，deco＝地面裝飾物，tree＝裝飾物顏色
+D.GROUND_SPEED = 26;    // 地面捲動速度（雲比較快，有高度差）
+D.BIOMES = {
+  forest: { ground: [[109, 128, 87], [131, 115, 85], [155, 139, 97]], sky: '#8fd0ff', cloud: '#ffffff', deco: 'tree', decoN: 260, tree: [52, 104, 48], road: [165, 143, 111] },
+  grass:  { ground: [[139, 158, 95], [168, 176, 113], [106, 129, 73]], sky: '#a8dcff', cloud: '#ffffff', deco: 'tree', decoN: 110, tree: [70, 120, 56], road: [165, 143, 111] },
+  dark:   { ground: [[86, 104, 70], [104, 92, 70], [124, 112, 80]], sky: '#7d8fc9', cloud: '#e4e6ff', deco: 'tree', decoN: 380, tree: [38, 74, 44] },
+  marsh:  { ground: [[112, 129, 105], [112, 144, 135], [159, 154, 108]], sky: '#a9d6cc', cloud: '#f2fff8', deco: 'reed', decoN: 300, tree: [78, 110, 66], water: [72, 118, 120] },
+  sand:   { ground: [[206, 173, 117], [223, 191, 139], [181, 144, 96]], sky: '#ffd9a8', cloud: '#fff8ea', deco: 'rock', decoN: 70, tree: [150, 118, 82], dune: true },
+  basalt: { ground: [[130, 121, 116], [152, 137, 129], [162, 116, 97]], sky: '#ffb08a', cloud: '#ffe3d2', deco: 'rock', decoN: 140, tree: [92, 84, 82], lava: [255, 140, 40] },
+  grave:  { ground: [[133, 137, 108], [153, 148, 128], [101, 114, 88]], sky: '#9a95c4', cloud: '#eceaff', deco: 'grave', decoN: 170, tree: [170, 170, 166], road: [124, 113, 94] },
+  city:   { ground: [[141, 144, 136], [166, 156, 141], [110, 125, 102]], sky: '#a9bde0', cloud: '#f2f6ff', deco: 'building', decoN: 220, tree: [120, 126, 136], road: [96, 96, 100], city: true },
+};
+// 每關的地形＝該關 Boss 在《貓狗裝盔甲》裡出沒的區域（順序對齊 D.BOSSES）
+D.STAGE_BIOME = ['grass', 'forest', 'dark', 'marsh', 'marsh', 'sand', 'marsh', 'basalt', 'basalt', 'grave', 'basalt', 'city', 'city', 'city'];
 
 // 波次：每隔 gap 秒抽一組；stage 越後面越多
 D.WAVES = [

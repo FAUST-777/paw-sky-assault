@@ -9,12 +9,18 @@ x.imageSmoothingEnabled = false;
 let R = null;               // 本局狀態
 const game = G.game = { get R() { return R; } };
 
-// 第 3 輪：由部件算能力值（傷害、愛心、速度、閃避率 1~50%）
+// 第 3 輪：由部件算能力值（傷害、愛心、速度、閃避率 1~50%）；第 4 輪加攻速 atk%、暴率 crit%、暴傷 critDmg%
 const partOf = (type, id) => D.PARTS[type].find(q => q.id === id) || D.PARTS[type][0];
 game.stats = lo => ({
-  dmg: partOf('nose', lo.nose).dmg, hearts: partOf('body', lo.body).hearts, speed: partOf('wing', lo.wing).speed,
-  dodge: Math.max(D.DODGE_MIN, Math.min(D.DODGE_MAX, partOf('tail', lo.tail).dodge)),
+  dmg: partOf('nose', lo.nose).dmg, critDmg: partOf('nose', lo.nose).critDmg, hearts: partOf('body', lo.body).hearts,
+  speed: partOf('wing', lo.wing).speed, atk: partOf('wing', lo.wing).atk,
+  dodge: Math.max(D.DODGE_MIN, Math.min(D.DODGE_MAX, partOf('tail', lo.tail).dodge)), crit: Math.min(D.CRIT_MAX, partOf('tail', lo.tail).crit),
 });
+game.fireRate = (st, power) => st.atk / 100 / D.PLAYER.fire / (power >= D.POWER_MAX ? 0.8 : 1);   // 每秒發射次數
+const powerFloor = () => Math.max(1, Math.min(D.POWER_MAX, (G.S && G.S.powerLv) || 1));
+game.powerFloor = powerFloor;
+// 第 4 輪：分數＝台幣，賺到的同時進錢包（G.S.money）
+function earn(n) { R.score += n; if (G.S) G.S.money = (G.S.money || 0) + n; }
 const loadout = () => (G.S && G.S.loadout) || D.DEFAULT_LOADOUT;
 // 整備後套用到本局：愛心上限跟著機身變，現有愛心不會超過上限
 game.applyLoadout = () => { if (!R) return; R.st = game.stats(loadout()); R.maxHp = R.st.hearts; R.hp = Math.min(R.hp, R.maxHp); };
@@ -23,15 +29,12 @@ game.applyLoadout = () => { if (!R) return; R.st = game.stats(loadout()); R.maxH
 //   例：G.SKILL_FX.skill1 = R => { R.ebullets.length = 0; };
 G.SKILL_FX = {};
 
-// ---------------- 背景 ----------------
-const stars = Array.from({ length: 60 }, () => ({ x: Math.random() * W, y: Math.random() * H, s: 20 + Math.random() * 80, z: Math.random() < 0.3 ? 2 : 1 }));
-const clouds = Array.from({ length: 6 }, (_, i) => ({ x: Math.random() * W, y: i * 70, w: 30 + Math.random() * 50, s: 40 + Math.random() * 30 }));
 
 // ---------------- 開局／關卡 ----------------
 game.start = (stage = 1, keep) => {
   const st = game.stats(loadout());
   R = {
-    stage, st, maxHp: st.hearts, score: keep ? keep.score : 0, hp: keep ? Math.min(st.hearts, keep.hp) : st.hearts, power: keep ? keep.power : 1, energy: keep ? keep.energy : 0,
+    stage, st, maxHp: st.hearts, score: keep ? keep.score : 0, hp: keep ? Math.min(st.hearts, keep.hp) : st.hearts, power: Math.max(powerFloor(), keep ? keep.power : 1), energy: keep ? keep.energy : 0,
     pl: { x: W / 2, y: H - 50, inv: 1, fire: 0 },
     bullets: [], ebullets: [], enemies: [], drops: [], fx: [], texts: [],
     t: 0, waveT: 1, phase: 'play', phaseT: 0, boss: null,
@@ -41,7 +44,6 @@ game.start = (stage = 1, keep) => {
 };
 game.nextStage = () => { const k = { score: R.score, hp: Math.min(R.maxHp, R.hp + 1), power: R.power, energy: R.energy }; game.start(R.stage + 1, k); };
 const hpMul = () => 1 + (R.stage - 1) * 0.35;
-const sky = () => D.SKY[(R ? R.stage - 1 : 0) % D.SKY.length];
 
 // ---------------- 產生敵人 ----------------
 function spawnEnemy(id, ex, ey, extra) {
@@ -71,14 +73,17 @@ function spawnBoss() {
 // ---------------- 子彈 ----------------
 function firePlayer() {
   const p = R.pl, lv = R.power, sp = -320;
-  const shot = (dx, ang) => R.bullets.push({ x: p.x + dx, y: p.y - 15, vx: Math.sin(ang) * -sp, vy: Math.cos(ang) * sp, dmg: R.st.dmg });
+  const shot = (dx, ang) => R.bullets.push({ x: p.x + dx, y: p.y - 15, vx: Math.sin(ang) * -sp, vy: Math.cos(ang) * sp });
   if (lv === 1) shot(0, 0);
   else if (lv === 2) { shot(-4, 0); shot(4, 0); }
   else if (lv === 3) { shot(0, 0); shot(-6, -0.18); shot(6, 0.18); }
   else if (lv === 4) { shot(-3, 0); shot(3, 0); shot(-8, -0.2); shot(8, 0.2); }
   else { shot(0, 0); shot(-5, -0.1); shot(5, 0.1); shot(-9, -0.28); shot(9, 0.28); }
 }
-function eShot(sx, sy, ang, sp, col) { R.ebullets.push({ x: sx, y: sy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, col: col || '#ff2e88' }); }
+// 第 4 輪：敵方子彈統一 D.EBULLET 顏色（呼叫端傳的顏色不再使用）
+function eShot(sx, sy, ang, sp) { R.ebullets.push({ x: sx, y: sy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp }); }
+// 暴擊：每發子彈打中時擲 crit%，暴擊傷害＝dmg × critDmg%
+const rollDmg = () => { const c = Math.random() * 100 < R.st.crit; return { dmg: c ? Math.round(R.st.dmg * R.st.critDmg / 100) : R.st.dmg, crit: c }; };
 const aim = (sx, sy) => Math.atan2(R.pl.y - sy, R.pl.x - sx);
 
 // ---------------- 輸入 ----------------
@@ -125,13 +130,13 @@ const hitBox = (a, ax, ay, aw, ah) => Math.abs(a.x - ax) < aw / 2 && Math.abs(a.
 function hurtPlayer() {
   const p = R.pl; if (p.inv > 0 || R.phase === 'over' || R.phase === 'clear') return;
   if (Math.random() * 100 < R.st.dodge) { p.inv = D.PLAYER.dodgeInv; popText(p.x, p.y - 18, t('閃避!'), '#00e5ff'); return; }
-  R.hp--; p.inv = D.PLAYER.inv; R.power = Math.max(1, R.power - 1); R.shake = 0.3;
+  R.hp--; p.inv = D.PLAYER.inv; R.power = Math.max(powerFloor(), R.power - 1); R.shake = 0.3;
   boom(p.x, p.y, '#00e5ff', 18);
-  if (R.hp <= 0) { R.phase = 'over'; R.phaseT = 0; boom(p.x, p.y, '#ff2e88', 40); }
+  if (R.hp <= 0) { R.phase = 'over'; R.phaseT = 0; boom(p.x, p.y, '#ff3b3b', 40); }
 }
 function killEnemy(e) {
-  R.score += e.d.score * R.stage; R.kills++; R.energy = Math.min(D.ENERGY_MAX, R.energy + 4);
-  boom(e.x, e.y, e.d.pal.m, e.d.big ? 30 : 14); popText(e.x, e.y - 8, '+' + e.d.score * R.stage, '#ffe600');
+  earn(e.d.score * R.stage); R.kills++; R.energy = Math.min(D.ENERGY_MAX, R.energy + 4);
+  boom(e.x, e.y, e.d.pal.m, e.d.big ? 30 : 14); popText(e.x, e.y - 8, '+$' + e.d.score * R.stage, '#ffe600');
   const r = Math.random();
   if (r < D.DROP.heart) R.drops.push({ x: e.x, y: e.y, k: 'heart' });
   else if (r < D.DROP.heart + D.DROP.power + (e.d.big ? 0.5 : 0)) R.drops.push({ x: e.x, y: e.y, k: 'power' });
@@ -142,8 +147,7 @@ game.step = dt => {
   if (!R) return;
   const p = R.pl;
   // 背景永遠捲動（往上飛的感覺）
-  stars.forEach(s => { s.y += s.s * dt; if (s.y > H) { s.y = -2; s.x = Math.random() * W; } });
-  clouds.forEach(c => { c.y += c.s * dt; if (c.y > H + 20) { c.y = -30; c.x = Math.random() * W; c.w = 30 + Math.random() * 50; } });
+  G.terrain.step(dt);
   R.fx = R.fx.filter(f => (f.x += f.vx * dt, f.y += f.vy * dt, f.vx *= 0.94, f.vy *= 0.94, (f.life -= dt) > 0));
   R.texts = R.texts.filter(o => (o.y -= 20 * dt, (o.life -= dt) > 0));
   R.shake = Math.max(0, R.shake - dt);
@@ -156,7 +160,7 @@ game.step = dt => {
   if (kx || ky) { const l = Math.hypot(kx, ky); p.x = Math.max(8, Math.min(W - 8, p.x + kx / l * R.st.speed * dt)); p.y = Math.max(20, Math.min(H - 12, p.y + ky / l * R.st.speed * dt)); }
   p.inv = Math.max(0, p.inv - dt);
   R.skillCd = R.skillCd.map(c => Math.max(0, c - dt));
-  if (R.phase !== 'clear') { p.fire -= dt; if (p.fire <= 0) { firePlayer(); p.fire = D.PLAYER.fire * (R.power >= 5 ? 0.8 : 1); } }
+  if (R.phase !== 'clear') { p.fire -= dt; if (p.fire <= 0) { firePlayer(); p.fire = 1 / game.fireRate(R.st, R.power); } }
 
   // 關卡進度
   if (R.phase === 'play') {
@@ -185,15 +189,15 @@ game.step = dt => {
   R.bullets.forEach(b => {
     for (const e of R.enemies) {
       if (e.hp <= 0 || !hitBox(b, e.x, e.y, e.w * 0.85, e.h * 0.85)) continue;
-      e.hp -= b.dmg; e.hit = 0.06; b.used = 1;
-      if (e.d.elite) popText(b.x + (Math.random() - 0.5) * 8, b.y, String(b.dmg), '#ffffff', 7);
+      const h = rollDmg(); e.hp -= h.dmg; e.hit = 0.06; b.used = 1;
+      if (e.d.elite) popText(b.x + (Math.random() - 0.5) * 8, b.y, h.crit ? h.dmg + '!' : String(h.dmg), h.crit ? '#ff7a00' : '#ffffff', h.crit ? 9 : 7);
       if (e.hp <= 0 && !e.dead) { e.dead = 1; killEnemy(e); }
       break;
     }
     const bs = R.boss;
     if (!b.used && bs && bs.hp > 0 && bs.y > 0 && hitBox(b, bs.x, bs.y, bs.w * 0.8, bs.h * 0.8)) {
-      bs.hp -= b.dmg; bs.hit = 0.05; b.used = 1;
-      popText(b.x + (Math.random() - 0.5) * 10, b.y, String(b.dmg), '#ffe600', 7);
+      const h = rollDmg(); bs.hp -= h.dmg; bs.hit = 0.05; b.used = 1;
+      popText(b.x + (Math.random() - 0.5) * 10, b.y, h.crit ? h.dmg + '!' : String(h.dmg), h.crit ? '#ff7a00' : '#ffe600', h.crit ? 9 : 7);
       if (Math.random() < 0.3) boom(b.x, b.y, '#fff', 2);
       if (bs.hp <= 0) bossDown();
     }
@@ -213,7 +217,7 @@ game.step = dt => {
       bs.shot -= dt;
       if (bs.shot <= 0) {
         if (pat === 'fan') { const a0 = aim(bs.x, by), n = 7 + Math.min(4, R.stage); for (let i = 0; i < n; i++) eShot(bs.x, by, a0 + (i - (n - 1) / 2) * 0.16, 95, bs.d.col); bs.shot = 1.25 * rage; }
-        else if (pat === 'spiral') { bs.a += 0.42; for (let k = 0; k < 3; k++) eShot(bs.x, by, bs.a + k * Math.PI * 2 / 3, 80, k % 2 ? '#00e5ff' : bs.d.col); bs.shot = 0.13 * rage; }
+        else if (pat === 'spiral') { bs.a += 0.42; for (let k = 0; k < 3; k++) eShot(bs.x, by, bs.a + k * Math.PI * 2 / 3, 80); bs.shot = 0.13 * rage; }
         else if (pat === 'rain') { eShot(bs.x - bs.w / 2 + Math.random() * bs.w, by, Math.PI / 2 + (Math.random() - 0.5) * 0.6, 70 + Math.random() * 50, bs.d.col); if (Math.random() < 0.18) for (let i = -1; i <= 1; i++) eShot(bs.x, by, aim(bs.x, by) + i * 0.2, 110, '#ff2e88'); bs.shot = 0.2 * rage; }
       }
     }
@@ -227,8 +231,8 @@ game.step = dt => {
   R.drops = R.drops.filter(d => {
     d.y += 45 * dt;
     if (Math.abs(d.x - p.x) < 14 && Math.abs(d.y - p.y) < 14) {
-      if (d.k === 'power') { if (R.power < D.POWER_MAX) { R.power++; popText(p.x, p.y - 16, t('火力 UP!'), '#7dff4f'); } else { R.score += 500; popText(p.x, p.y - 16, '+500', '#ffe600'); } }
-      else { R.hp = Math.min(R.maxHp, R.hp + 1); popText(p.x, p.y - 16, '+❤', '#ff5c8a'); }
+      if (d.k === 'power') { if (R.power < D.POWER_MAX) { R.power++; popText(p.x, p.y - 16, t('火力 UP!'), '#7dff4f'); } else { earn(500); popText(p.x, p.y - 16, '+$500', '#ffe600'); } }
+      else { R.hp = Math.min(R.maxHp, R.hp + 1); popText(p.x, p.y - 16, '+❤', '#ff3b3b'); }
       return false;
     }
     return d.y < H + 10;
@@ -236,15 +240,15 @@ game.step = dt => {
 };
 function bossDown() {
   const bs = R.boss;
-  R.score += 1000 * R.stage; R.energy = D.ENERGY_MAX; R.ebullets.length = 0; R.shake = 0.6;
-  for (let i = 0; i < 6; i++) boom(bs.x + (Math.random() - 0.5) * bs.w, bs.y + (Math.random() - 0.5) * bs.h, bs.d.col, 20);
-  popText(bs.x, bs.y, '+' + 1000 * R.stage, '#ffe600');
+  earn(1000 * R.stage); R.energy = D.ENERGY_MAX; R.ebullets.length = 0; R.shake = 0.6;
+  for (let i = 0; i < 6; i++) boom(bs.x + (Math.random() - 0.5) * bs.w, bs.y + (Math.random() - 0.5) * bs.h, '#ff7a00', 20);
+  popText(bs.x, bs.y, '+$' + 1000 * R.stage, '#ffe600');
   R.enemies.forEach(e => { boom(e.x, e.y, e.d.pal.m, 8); }); R.enemies.length = 0;
   R.phase = 'clear'; R.phaseT = 0;
 }
 
 // ---------------- 繪製 ----------------
-const HEART = A.sprite(['.kk.kk.', 'kppkppk', 'kpwpppk', 'kpppppk', '.kpppk.', '..kpk..', '...k...'], { p: '#ff2e88' }, 'heart');
+const HEART = A.sprite(['.kk.kk.', 'kppkppk', 'kpwpppk', 'kpppppk', '.kpppk.', '..kpk..', '...k...'], { p: '#ff3b3b' }, 'heart');
 const PBOX = A.sprite(['kkkkkkk', 'kgggggk', 'kgkkkgk', 'kgkggk.', 'kgkkgk.', 'kgkgggk', 'kkkkkkk'], null, 'pbox');
 function txt(s, tx, ty, size, col, align) {
   x.font = `bold ${size}px "Press Start 2P", monospace`; x.textAlign = align || 'center'; x.textBaseline = 'middle';
@@ -252,16 +256,10 @@ function txt(s, tx, ty, size, col, align) {
   x.fillStyle = col; x.fillText(s, tx, ty);
 }
 function draw() {
-  const s = sky();
   x.save();
   if (R && R.shake > 0) x.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
-  // 撞色漸層：用色帶切出像素感
-  const bands = 10;
-  for (let i = 0; i < bands; i++) { x.fillStyle = mix(s.top, s.bot, i / (bands - 1)); x.fillRect(-4, Math.floor(i * H / bands) - 4, W + 8, Math.ceil(H / bands) + 8); }
-  x.fillStyle = s.cloud; x.globalAlpha = 0.35;
-  clouds.forEach(c => { const cx = Math.round(c.x), cy = Math.round(c.y); x.fillRect(cx - c.w / 2, cy, c.w, 6); x.fillRect(cx - c.w / 3, cy - 4, c.w * 0.6, 4); x.fillRect(cx - c.w / 2 + 6, cy + 6, c.w - 12, 3); });
-  x.globalAlpha = 1;
-  stars.forEach(st => { x.fillStyle = st.z === 2 ? s.star : '#ffffff'; x.fillRect(Math.round(st.x), Math.round(st.y), st.z, st.z * (st.s > 70 ? 3 : 1)); });
+  // 第 4 輪：地面（貓狗裝盔甲地形）＋柔和天空漸層＋雲（js/terrain.js）
+  G.terrain.draw(x, R ? R.stage : 1);
   if (!R) { x.restore(); return; }
 
   R.drops.forEach(d => { const img = d.k === 'power' ? PBOX : HEART, bob = Math.sin(performance.now() / 150) * 1.5; x.drawImage(img, Math.round(d.x - img.width), Math.round(d.y - img.height + bob), img.width * 2, img.height * 2); });
@@ -277,7 +275,8 @@ function draw() {
     txt(t(bs.d.n), W / 2, 44, 10, '#ffe600');
   }
   R.bullets.forEach(b => { x.fillStyle = '#ffe600'; x.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 4, 3, 8); x.fillStyle = '#fff'; x.fillRect(Math.round(b.x), Math.round(b.y) - 3, 1, 6); });
-  R.ebullets.forEach(b => { const bx = Math.round(b.x), by = Math.round(b.y); x.fillStyle = '#12002b'; x.fillRect(bx - 3, by - 3, 6, 6); x.fillStyle = b.col; x.fillRect(bx - 2, by - 2, 4, 4); x.fillStyle = '#fff'; x.fillRect(bx - 1, by - 1, 1, 1); });
+  const EB = D.EBULLET, pulse = Math.floor(performance.now() / 120) % 2;
+  R.ebullets.forEach(b => { const bx = Math.round(b.x), by = Math.round(b.y); x.fillStyle = EB.edge; x.fillRect(bx - 4, by - 3, 8, 6); x.fillRect(bx - 3, by - 4, 6, 8); x.fillStyle = EB.fill; x.fillRect(bx - 3, by - 2, 6, 4); x.fillRect(bx - 2, by - 3, 4, 6); x.fillStyle = EB.core; x.fillRect(bx - 1 - pulse, by - 1, 2 + pulse, 2); });
   const p = R.pl;
   if (R.phase !== 'over' && !(p.inv > 0 && Math.floor(p.inv * 15) % 2)) {
     const sh = A.plane(loadout());   // 17×15 放大 2 倍，中心在 p
@@ -299,18 +298,13 @@ function draw() {
   if (G.paused && R.phase !== 'over' && R.phase !== 'clear') txt('PAUSE', W / 2, H / 2, 20, '#fff');
   x.restore();
 }
-function mix(a, b, k) {
-  const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
-  const ch = s => Math.round(((pa >> s) & 255) * (1 - k) + ((pb >> s) & 255) * k);
-  return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
-}
 
 // ---------------- 主迴圈 ----------------
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   if (R && !G.paused && !document.hidden) game.step(dt);
-  else if (!R) { stars.forEach(s => { s.y += s.s * dt; if (s.y > H) { s.y = -2; s.x = Math.random() * W; } }); clouds.forEach(c => { c.y += c.s * dt; if (c.y > H + 20) c.y = -30; }); }
+  else if (!R) G.terrain.step(dt);
   draw();
   G.ui && G.ui.hudTick && G.ui.hudTick();
   requestAnimationFrame(loop);

@@ -5,11 +5,15 @@ const D = G.D, t = G.t, $ = s => document.querySelector(s);
 const ui = G.ui = {};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = n => Math.floor(n).toLocaleString();
+const money = n => D.MONEY + ' ' + fmt(n);
 
 // ---------------- 存檔 ----------------
 let S;
 function load() { try { S = JSON.parse(localStorage.getItem(D.SAVE_KEY)) || {}; } catch (e) { S = {}; } S.best = S.best || 0; S.maxStage = S.maxStage || 1; S.plays = S.plays || 0; S.settings = S.settings || {}; S.cleared = S.cleared || 0;
   S.loadout = Object.assign({}, G.D.DEFAULT_LOADOUT, S.loadout || {}); S.loadout.skills = (S.loadout.skills || []).slice(0, D.SKILL_SLOTS); while (S.loadout.skills.length < D.SKILL_SLOTS) S.loadout.skills.push('');
+  // 第 4 輪：台幣錢包、子彈 Power 保底、已購買部件（舊存檔：已經過關解鎖的部件直接算買過）
+  S.money = S.money || 0; S.powerLv = S.powerLv || 1;
+  if (!Array.isArray(S.owned)) S.owned = Object.values(D.PARTS).flat().filter(p => p.price && p.need <= S.cleared).map(p => p.id);
   G.S = S; G.settings = S.settings; }
 const save = () => { try { localStorage.setItem(D.SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式存不了就算了 */ } };
 ui.save = save;
@@ -49,13 +53,14 @@ function saveName() {
 // ---------------- 頂列／標題 ----------------
 function refreshTop() {
   $('#nameTxt').textContent = S.name || '—';
-  $('#bestTxt').textContent = S.best ? t('最高分 {s}・最遠到第 {n} 關', { s: fmt(S.best), n: S.maxStage }) : '';
+  $('#bestTxt').textContent = S.best ? t('單局最高賺 {s}・最遠到第 {n} 關', { s: money(S.best), n: S.maxStage }) : '';
 }
-let lastScore = -1, lastStage = -1;
+let lastScore = -1, lastStage = -1, lastSave = 0;
 ui.hudTick = () => {
   const R = G.game.R;
-  const sc = R ? R.score : 0, st = R ? R.stage : 1;
-  if (sc !== lastScore) { $('#scoreTxt').textContent = fmt(sc); lastScore = sc; }
+  const sc = S.money, st = R ? R.stage : 1;   // 頂列顯示錢包台幣
+  if (sc !== lastScore) { $('#scoreTxt').textContent = money(sc); lastScore = sc; }
+  if (Date.now() - lastSave > 10000) { lastSave = Date.now(); save(); }
   if (st !== lastStage) { $('#stageTxt').textContent = 'STAGE ' + st; lastStage = st; }
   // 技能冷卻／能量
   const en = $('#energyBar'); if (en) en.style.width = (R ? R.energy / D.ENERGY_MAX * 100 : 0) + '%';
@@ -68,23 +73,53 @@ function skillbar() {
       : `<button class="skill locked" data-skill="${i}"><span class="key">${i + 1}</span><span class="ic">＋</span><span>${t('空欄位')}</span></button>`; }).join('');
 }
 
-// ---------------- 第 3 輪：整備（組裝飛機＋技能配置）----------------
+// ---------------- 第 3 輪：整備（組裝飛機＋技能配置）；第 4 輪：能力值面板＋商店分頁 ----------------
 const partUnlocked = p => S.allParts || S.cleared >= p.need;
+const partOwned = p => !p.price || S.allParts || S.owned.includes(p.id);
+let prepTab = 'build';
+function statPanel(st) {
+  const R = G.game.R, pw = R && $('#title').hidden ? R.power : G.game.powerFloor();
+  const cells = [['💥', '傷害', st.dmg], ['⚡', '攻速', G.game.fireRate(st, pw).toFixed(1) + '/s'], ['🎯', '暴率', st.crit + '%'], ['💢', '暴傷', st.critDmg + '%'],
+    ['❤', '最大HP', st.hearts], ['💨', '速度', st.speed], ['🌀', '閃避', st.dodge + '%'], ['🔫', 'Power', 'LV ' + (pw >= D.POWER_MAX ? 'MAX' : pw)]];
+  return `<div class="pstats">${cells.map(([i, n, v]) => `<div>${i}${t(n)}<b>${v}</b></div>`).join('')}</div>`;
+}
+const partVal = (k, p) => k === 'nose' ? `${p.dmg}・${t('暴傷')}${p.critDmg}%` : k === 'body' ? '❤×' + p.hearts : k === 'wing' ? `${p.speed}・${t('攻速')}${p.atk}%` : `${p.dodge}%・${t('暴率')}${p.crit}%`;
 function prepModal() {
   const lo = S.loadout, st = G.game.stats(lo), keep = $('#modalBody').scrollTop;
+  const tabs = `<div class="tabs"><button class="${prepTab === 'build' ? 'on' : ''}" data-tab="build">🔧 ${t('組裝')}</button><button class="${prepTab === 'shop' ? 'on' : ''}" data-tab="shop">🛒 ${t('商店')}</button><span class="wallet">💰 ${money(S.money)}</span></div>`;
+  const build = `${D.PART_TYPES.map(pt => `<div class="sgroup"><div class="slabel">${pt.i} ${t(pt.n)} <span class="muted small">（${t('影響{s}', { s: t(pt.stat) })}）</span></div><div class="parts">${D.PARTS[pt.k].map(p => {
+      const own = partOwned(p), ok = partUnlocked(p);
+      return `<button class="part${lo[pt.k] === p.id ? ' on' : ''}" data-part="${pt.k}" data-pid="${p.id}"${own || ok ? '' : ' disabled'}><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}</span><em>${own ? partVal(pt.k, p) : ok ? '🛒 ' + money(p.price) : '🔒 ' + t('通過第 {n} 關', { n: p.need })}</em></button>`; }).join('')}</div></div>`).join('')}
+    <div class="sgroup"><div class="slabel">✨ ${t('技能配置')}</div><p class="muted small">${t('技能還在開發中，之後會陸續開放。對應鍵盤 1／2／3。')}</p><div class="slots">${lo.skills.map((sid, i) => `<label>${t('欄位 {n}', { n: i + 1 })}<select data-slot="${i}"><option value="">${t('— 空 —')}</option>${D.SKILLS.map(d => `<option value="${d.id}"${sid === d.id ? ' selected' : ''}>${d.i} ${t(d.n)}${d.locked ? '（' + t('待開放') + '）' : ''}</option>`).join('')}</select></label>`).join('')}</div></div>`;
+  const nextPw = S.powerLv + 1, pwCost = D.POWER_SHOP[nextPw];
+  const shop = `<p class="muted small">${t('打怪賺台幣，買下的部件會自動裝上。部件要先通過指定關卡才會上架。')}</p>
+    <div class="sgroup"><div class="slabel">🔫 ${t('子彈 Power 保底')} <span class="muted small">（${t('每關開局至少這個等級，被打中也不會掉到它以下')}）</span></div>
+      <div class="shoprow"><span>${t('目前保底')} <b>LV ${S.powerLv}</b>${pwCost ? ` → LV ${nextPw}` : ''}</span>${pwCost ? `<button class="primary" data-buypow${S.money < pwCost ? ' disabled' : ''}>${money(pwCost)}</button>` : `<em>${t('已滿級')}</em>`}</div></div>
+    ${D.PART_TYPES.map(pt => `<div class="sgroup"><div class="slabel">${pt.i} ${t(pt.n)}</div>${D.PARTS[pt.k].filter(p => p.price).map(p => {
+      const own = partOwned(p), ok = partUnlocked(p);
+      return `<div class="shoprow"><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}<small class="muted"> ${partVal(pt.k, p)}</small></span>${own ? `<em>✔ ${t('已擁有')}</em>` : ok ? `<button class="primary" data-buy="${pt.k}:${p.id}"${S.money < p.price ? ' disabled' : ''}>${money(p.price)}</button>` : `<em>🔒 ${t('通過第 {n} 關', { n: p.need })}</em>`}</div>`; }).join('')}</div>`).join('')}`;
   modal(`<h2>🔧 ${t('整備')}</h2>
     <div class="prev"><canvas id="prepCv" width="17" height="15"></canvas></div>
-    <div class="pstats"><div>💥${t('傷害')}<b>${st.dmg}</b></div><div>❤${t('愛心')}<b>${st.hearts}</b></div><div>💨${t('速度')}<b>${st.speed}</b></div><div>🌀${t('閃避')}<b>${st.dodge}%</b></div></div>
-    ${D.PART_TYPES.map(pt => `<div class="sgroup"><div class="slabel">${pt.i} ${t(pt.n)} <span class="muted small">（${t('影響{s}', { s: t(pt.stat) })}）</span></div><div class="parts">${D.PARTS[pt.k].map(p => {
-      const ok = partUnlocked(p), val = pt.k === 'nose' ? p.dmg : pt.k === 'body' ? '❤×' + p.hearts : pt.k === 'wing' ? p.speed : p.dodge + '%';
-      return `<button class="part${lo[pt.k] === p.id ? ' on' : ''}" data-part="${pt.k}" data-pid="${p.id}"${ok ? '' : ' disabled'}><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}</span><em>${ok ? val : '🔒 ' + t('通過第 {n} 關', { n: p.need })}</em></button>`; }).join('')}</div></div>`).join('')}
-    <div class="sgroup"><div class="slabel">✨ ${t('技能配置')}</div><p class="muted small">${t('技能還在開發中，之後會陸續開放。對應鍵盤 1／2／3。')}</p><div class="slots">${lo.skills.map((sid, i) => `<label>${t('欄位 {n}', { n: i + 1 })}<select data-slot="${i}"><option value="">${t('— 空 —')}</option>${D.SKILLS.map(d => `<option value="${d.id}"${sid === d.id ? ' selected' : ''}>${d.i} ${t(d.n)}${d.locked ? '（' + t('待開放') + '）' : ''}</option>`).join('')}</select></label>`).join('')}</div></div>
+    ${statPanel(st)}${tabs}${prepTab === 'shop' ? shop : build}
     <div class="brow"><button class="primary" data-prepdone>✔ ${t('完成')}</button></div>`);
   $('#modalBody').scrollTop = keep;
   const pc = $('#prepCv').getContext('2d'); pc.imageSmoothingEnabled = false; pc.drawImage(G.A.plane(lo), 0, 0);
   document.querySelectorAll('[data-pv]').forEach(c => { const [k, id] = c.dataset.pv.split(':'), img = G.A.part(k, id); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); });
 }
-function prepDone() { save(); skillbar(); G.game.applyLoadout(); closeModal(); }
+function buyPart(k, id) {
+  const p = D.PARTS[k].find(q => q.id === id); if (!p || partOwned(p) || !partUnlocked(p)) return;
+  if (S.money < p.price) { ui.toast(t('台幣不夠'), 'bad'); return; }
+  S.money -= p.price; S.owned.push(p.id); S.loadout[k] = p.id; save(); G.game.applyLoadout();
+  ui.toast(t('買下 {p}，已裝上！', { p: t(p.n) }), 'good'); prepModal();
+}
+function buyPower() {
+  const cost = D.POWER_SHOP[S.powerLv + 1]; if (!cost) return;
+  if (S.money < cost) { ui.toast(t('台幣不夠'), 'bad'); return; }
+  S.money -= cost; S.powerLv++; save();
+  const R = G.game.R; if (R) R.power = Math.max(R.power, S.powerLv);
+  ui.toast(t('子彈 Power 保底升到 LV {n}', { n: S.powerLv }), 'good'); prepModal();
+}
+function prepDone() { prepTab = 'build'; save(); skillbar(); G.game.applyLoadout(); closeModal(); }
 function drawLogo() {
   const c = $('#logoCv'), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
   const cat = G.A.enemy('catSoldier', D.ENEMIES.catSoldier), dog = G.A.enemy('dogSoldier', D.ENEMIES.dogSoldier), sh = G.A.ship();
@@ -107,7 +142,7 @@ function record() {
 ui.gameOver = () => {
   const R = G.game.R, nb = record();
   modal(`<h2>💥 GAME OVER</h2>
-    <div class="sum"><span>${t('飛行員')}</span><b>${esc(S.name)}</b><span>${t('到達關卡')}</span><b>STAGE ${R.stage}</b><span>${t('分數')}</span><b>${fmt(R.score)}${nb ? ' 🏆NEW!' : ''}</b><span>${t('擊落')}</span><b>${R.kills}</b></div>
+    <div class="sum"><span>${t('飛行員')}</span><b>${esc(S.name)}</b><span>${t('到達關卡')}</span><b>STAGE ${R.stage}</b><span>${t('本局賺到')}</span><b>${money(R.score)}${nb ? ' 🏆NEW!' : ''}</b><span>${t('錢包')}</span><b>${money(S.money)}</b><span>${t('擊落')}</span><b>${R.kills}</b></div>
     <div class="brow"><button data-totitle>${t('回標題')}</button><button data-retry>${t('從第 1 關重來')}</button>${R.stage > 1 ? `<button class="primary" data-continue>${t('從第 {n} 關接關', { n: R.stage })}</button>` : ''}</div>`, true);
 };
 ui.stageClear = () => {
@@ -115,8 +150,8 @@ ui.stageClear = () => {
   const newParts = Object.values(D.PARTS).flat().filter(p => p.need === R.stage && S.cleared < R.stage);
   if (R.stage > S.cleared) { S.cleared = R.stage; save(); }
   modal(`<h2>🎉 STAGE ${R.stage} CLEAR!</h2>${newParts.length ? `<p class="lvup">🔓 ${t('解鎖新部件：{p}', { p: newParts.map(p => t(p.n)).join('、') })}</p>` : ''}<p>${t('打倒了 {b}！', { b: t(D.BOSSES[(R.stage - 1) % D.BOSSES.length].n) })}</p>
-    <div class="sum"><span>${t('分數')}</span><b>${fmt(R.score)}</b><span>${t('擊落')}</span><b>${R.kills}</b></div>
-    <p class="muted small">${t('下一關會回復 1 顆愛心，敵人也會更硬。')}</p>
+    <div class="sum"><span>${t('本局賺到')}</span><b>${money(R.score)}</b><span>${t('錢包')}</span><b>${money(S.money)}</b><span>${t('擊落')}</span><b>${R.kills}</b></div>
+    <p class="muted small">${t('下一關會回復 1 顆愛心，敵人也會更硬。可以到「整備」的商店花台幣升級。')}</p>
     <div class="brow"><button data-prep>🔧 ${t('整備')}</button><button class="primary" data-next>▶ ${t('前往第 {n} 關', { n: R.stage + 1 })}</button></div>`, true);
 };
 ui.togglePause = () => {
@@ -128,7 +163,7 @@ ui.togglePause = () => {
 // ---------------- 個人檔案 ----------------
 function profileModal() {
   modal(`<h2>👤 ${esc(S.name || '—')}</h2>
-    <div class="sum"><span>${t('最高分')}</span><b>${fmt(S.best)}</b><span>${t('最遠關卡')}</span><b>STAGE ${S.maxStage}</b><span>${t('出擊次數')}</span><b>${S.plays}</b></div>
+    <div class="sum"><span>${t('錢包')}</span><b>${money(S.money)}</b><span>${t('單局最高')}</span><b>${money(S.best)}</b><span>${t('最遠關卡')}</span><b>STAGE ${S.maxStage}</b><span>${t('出擊次數')}</span><b>${S.plays}</b></div>
     <div class="brow"><button data-rename>✏️ ${t('修改名字')}</button>${donateBtn()}<button class="primary" data-close>${t('關閉')}</button></div>${otherGames()}`);
 }
 
@@ -150,7 +185,10 @@ document.addEventListener('click', e => {
   const q = s => e.target.closest(s);
   if (q('[data-start]')) return startGame(1);
   if (q('[data-namesave]')) return saveName();
-  const pb = q('[data-part]'); if (pb) { if (pb.disabled) return; S.loadout[pb.dataset.part] = pb.dataset.pid; save(); return prepModal(); }
+  const tb = q('[data-tab]'); if (tb) { prepTab = tb.dataset.tab; return prepModal(); }
+  const by = q('[data-buy]'); if (by) { if (by.disabled) return; const [k, id] = by.dataset.buy.split(':'); return buyPart(k, id); }
+  if (q('[data-buypow]')) return buyPower();
+  const pb = q('[data-part]'); if (pb) { if (pb.disabled) return; const pp = D.PARTS[pb.dataset.part].find(p => p.id === pb.dataset.pid); if (!partOwned(pp)) { prepTab = 'shop'; return prepModal(); } S.loadout[pb.dataset.part] = pb.dataset.pid; save(); return prepModal(); }
   if (q('[data-prepdone]')) return prepDone();
   if (q('[data-prep]')) return prepModal();
   if (q('[data-close]')) return closeModal();
@@ -167,7 +205,7 @@ document.addEventListener('click', e => {
     const v = $('#secretCode').value.trim(), R = G.game.R;
     if (v !== D.SECRET_CODE) { ui.toast(t('密碼不對喔'), 'bad'); return; }
     if (!R || !$('#title').hidden) { ui.toast(t('請在出擊中使用'), 'bad'); return; }
-    R.power = D.POWER_MAX; R.hp = R.maxHp; S.allParts = true; save(); ui.toast(t('神秘力量啟動！火力全開、愛心補滿、全部部件解鎖'), 'good'); closeModal(); return;
+    R.power = D.POWER_MAX; R.hp = R.maxHp; S.allParts = true; save(); ui.toast(t('神秘力量啟動！火力全開、愛心補滿、全部部件免費解鎖'), 'good'); closeModal(); return;
   }
   if (q('[data-hardreset]')) {
     if (Date.now() - hardArm > 3000) { hardArm = Date.now(); ui.toast(t('再按一次確定清除'), 'bad'); return; }
@@ -177,7 +215,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => { const sl = e.target.closest('[data-slot]'); if (sl) { S.loadout.skills[+sl.dataset.slot] = sl.value; save(); skillbar(); } });
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && $('#nameIn') && !$('#modal').hidden) saveName(); });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && !ui.modalLock) closeModal(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && G.game.R && $('#title').hidden && $('#modal').hidden) ui.togglePause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); if (document.hidden && G.game.R && $('#title').hidden && $('#modal').hidden) ui.togglePause(); });
 
 // ---------------- 初始化 ----------------
 load(); refreshTop(); skillbar(); drawLogo();

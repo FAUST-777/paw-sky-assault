@@ -64,3 +64,11 @@ a.donate{display:inline-block;background:#ff2e88;color:#fff;border:3px solid #12
 #toast div{background:#12002b;border:3px solid #00e5ff;color:#fff;padding:8px 14px;font-size:14px;box-shadow:4px 4px 0 #000;animation:tin .2s}
 #toast div.good{border-color:#7dff4f}#toast div.bad{border-color:#ff3b3b}
 @keyframes tin{from{transform:translateY(-8px);opacity:0}}
+/* 第 4 輪：能力值 8 格、整備分頁、商店 */
+.pstats{grid-template-columns:repeat(4,1fr)}.pstats div{font-size:11px}.pstats b{font-size:14px}
+.tabs{display:flex;gap:6px;align-items:center;margin:6px 0}.tabs button{padding:6px 10px;box-shadow:2px 2px 0 #12002b;background:#2a0066;color:#fff}.tabs button.on{background:#ffe600;color:#12002b}
+.wallet{margin-left:auto;color:#ffe600;font-weight:800;font-size:13px}
+.shoprow{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px}.shoprow span{flex:1}.shoprow small{display:block;font-size:11px}
+.shoprow canvas{width:40px;height:28px;image-rendering:pixelated;object-fit:contain}.shoprow em{font-style:normal;color:#7dff4f}
+.shoprow button{padding:5px 8px;font-size:12px;white-space:nowrap}.shoprow button:disabled{opacity:.45;cursor:not-allowed}
+#scoreTxt{font-size:14px}
