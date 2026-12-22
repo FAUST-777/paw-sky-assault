@@ -56,7 +56,9 @@ D.MONEY = 'NT$';
 D.POWER_SHOP = [0, 0, 6000, 20000, 50000, 120000];   // 索引＝保底等級，值＝升到這級的價格
 D.STAGE_LEN = 38;                 // 每關幾秒後出 Boss
 D.ENERGY_MAX = 100;
-D.ELITE_HP_MUL = 10;               // 精英／Boss 血量用「傷害點數」計算（機頭標準傷害 10）               // 技能能量（第一版只累積，技能之後補）
+D.ELITE_HP_MUL = 10;
+D.TOUGH_MUL = 6;                   // 第 6 輪：Boss／精英血量 +500%（×6）
+D.CLEAR_COUNTDOWN = 5;             // 第 6 輪：過關畫面倒數幾秒自動進下一關               // 精英／Boss 血量用「傷害點數」計算（機頭標準傷害 10）               // 技能能量（第一版只累積，技能之後補）
 
 // 敵人：pal＝盔甲配色；kind＝cat/dog 造型；第 3 輪起一般小怪一發就死，elite 精英才看 hp（×ELITE_HP_MUL）
 D.ENEMIES = {
@@ -163,7 +165,7 @@ D.SK = {
   saleGap: 1, saleN: 5, saleDmg: 4, saleSpeed: 480,
   babyGap: 2, babyR: 30, babyDmg: 3, babyN: 10, babyKidDmg: 2, nyR: 14, nyDmg: 1,
   auraT: 3, auraR: 36, auraDmg: 3, auraTick: 0.25,
-  beamBounce: 2, entangleBounce: 3, tradeGap: 1, tradeTurn: 0.14,
+  beamBounce: 2, entangleBounce: 3, tradeGap: 1, tradeSide: 200, tradeLeg: 90,   // 量化交易：側飛速度、側飛距離（之後 90 度轉上）
   decoyInv: 1, decoyHp: 5, decoyDmg: 10, decoyMaxT: 12,
   droneGap: 10, tankGap: 8, worldGap: 10, fastGap: 4, droneHp: 5, tankHp: 8, droneR: 36, droneDmg: 4, droneLvMax: 3,
 };

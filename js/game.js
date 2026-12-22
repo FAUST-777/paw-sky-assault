@@ -63,7 +63,7 @@ const hpMul = () => 1 + (R.stage - 1) * 0.35;
 // ---------------- 產生敵人 ----------------
 function spawnEnemy(id, ex, ey, extra) {
   const d = D.ENEMIES[id], img = A.enemy(id, d), sc = d.big ? 3 : SC;
-  const e = Object.assign({ id, d, img, sc, w: img.width * sc, h: img.height * sc, x: ex, y: ey, x0: ex, hp: d.elite ? Math.ceil(d.hp * D.ELITE_HP_MUL * hpMul()) : 1, age: 0, shot: d.shoot ? d.shoot * (0.5 + Math.random()) : 0, hit: 0, vx: 0, vy: d.sp }, extra || {});
+  const e = Object.assign({ id, d, img, sc, w: img.width * sc, h: img.height * sc, x: ex, y: ey, x0: ex, hp: d.elite ? Math.ceil(d.hp * D.ELITE_HP_MUL * D.TOUGH_MUL * hpMul()) : 1, age: 0, shot: d.shoot ? d.shoot * (0.5 + Math.random()) : 0, hit: 0, vx: 0, vy: d.sp }, extra || {});
   R.enemies.push(e);
 }
 function spawnWave() {
@@ -80,7 +80,7 @@ function spawnWave() {
 function spawnBoss() {
   const b = D.BOSSES[(R.stage - 1) % D.BOSSES.length];
   const img = A.boss(b.id);
-  const hp = Math.ceil(b.hp * hpMul());
+  const hp = Math.ceil(b.hp * D.TOUGH_MUL * hpMul());
   R.boss = { d: b, img, w: img.width * BOSS_SC, h: img.height * BOSS_SC, x: W / 2, y: -70, hp, max: hp, age: 0, shot: 1.5, a: 0, hit: 0, mode: 0 };
   R.phase = 'boss';
 }
@@ -246,7 +246,11 @@ function stepSkills(dt) {
       } });
     }
     // B 量子光線
-    if (has('B6') && (tm.B6 -= dt) <= 0) { tm.B6 = SK.tradeGap; addBeam(p.x - 8, p.y - 4, Math.PI, { turn: SK.tradeTurn }); addBeam(p.x + 8, p.y - 4, 0, { turn: SK.tradeTurn }); }
+    // 量化交易：左右側飛一段（慢一點看得出來）再 90 度轉上，像「L」；靠牆時縮短側飛距離免得飛出畫面
+    if (has('B6') && (tm.B6 -= dt) <= 0) {
+      tm.B6 = SK.tradeGap;
+      [-1, 1].forEach(sd => { const sx = p.x + sd * 8, leg = Math.max(10, Math.min(SK.tradeLeg, sd < 0 ? sx - 8 : W - 8 - sx)); addBeam(sx, p.y - 4, sd < 0 ? Math.PI : 0, { turn: leg / SK.tradeSide, trade: 1 }); R.bullets[R.bullets.length - 1].vx = sd * SK.tradeSide; });
+    }
     // C 3D列印
     const fast = has('C5') ? SK.fastGap : 0;
     if (has('C2') && (tm.C2 -= dt) <= 0) { tm.C2 = SK.droneGap - fast; addDrones(['L1', 'R1'], SK.droneHp); }
@@ -339,9 +343,11 @@ game.step = dt => {
     if (b.turn != null && (b.turn -= dt) <= 0) { b.turn = null; b.vx = 0; b.vy = -SK.beamSpeed; }
     if (edge && b.b > 0) {
       let hit = false;
-      if ((b.x < 1 && b.vx < 0) || (b.x > W - 1 && b.vx > 0)) { b.vx = -b.vx; hit = true; }
-      if ((b.y < 1 && b.vy < 0) || (b.y > H - 1 && b.vy > 0)) { b.vy = -b.vy; hit = true; }
-      if (hit) { b.last = null; bounced(b); }
+      // 第 6 輪：碰邊往畫面內隨機方向彈（全畫面亂竄）
+      let nx = 0, ny = 0;
+      if (b.x < 1 && b.vx < 0) nx = 1; else if (b.x > W - 1 && b.vx > 0) nx = -1;
+      if (b.y < 1 && b.vy < 0) ny = 1; else if (b.y > H - 1 && b.vy > 0) ny = -1;
+      if (nx || ny) { const base = Math.atan2(ny, nx), a = base + (Math.random() - 0.5) * 2.4; b.vx = Math.cos(a) * SK.beamSpeed; b.vy = Math.sin(a) * SK.beamSpeed; b.turn = null; b.last = null; bounced(b); }
     }
     return b.life > 0 && b.y > -10 && b.y < H + 10 && b.x > -10 && b.x < W + 10;
   });
@@ -371,7 +377,7 @@ game.step = dt => {
     else hurtEnemy(tg, h);
     if (b.beam && b.b > 0) {
       b.last = tg;
-      const nx = nearest(b.x, b.y, tg), ang = nx ? Math.atan2(nx.y - b.y, nx.x - b.x) : Math.atan2(-b.vy, b.vx) + (Math.random() - 0.5) * 0.6;
+      const nx = nearest(b.x, b.y, tg), ang = nx ? Math.atan2(nx.y - b.y, nx.x - b.x) : Math.random() * Math.PI * 2;   // 第 6 輪：附近沒敵人就隨機方向
       b.vx = Math.cos(ang) * SK.beamSpeed; b.vy = Math.sin(ang) * SK.beamSpeed;
       boom(b.x, b.y, '#c8b8ff', 2);
       bounced(b);

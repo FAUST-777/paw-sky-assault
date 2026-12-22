@@ -173,8 +173,17 @@ ui.stageClear = () => {
   modal(`<h2>🎉 STAGE ${R.stage} CLEAR!</h2>${newParts.length ? `<p class="lvup">🔓 ${t('解鎖新部件：{p}', { p: newParts.map(p => t(p.n)).join('、') })}</p>` : ''}<p>${t('打倒了 {b}！', { b: t(D.BOSSES[(R.stage - 1) % D.BOSSES.length].n) })}</p>
     <div class="sum"><span>${t('本局賺到')}</span><b>${money(R.score)}</b><span>${t('錢包')}</span><b>${money(S.money)}</b><span>${t('擊落')}</span><b>${R.kills}</b></div>
     <p class="muted small">${t('下一關會回復 1 顆愛心，敵人也會更硬。可以到「整備」的商店花台幣升級。')}</p>
-    <div class="brow"><button data-prep>🔧 ${t('整備')}</button><button class="primary" data-next>▶ ${t('前往第 {n} 關', { n: R.stage + 1 })}</button></div>`, true);
+    <div class="brow"><button data-prep>🔧 ${t('整備')}</button><button class="primary" data-next>▶ ${t('前往第 {n} 關', { n: R.stage + 1 })} <span id="cdNum">(${D.CLEAR_COUNTDOWN})</span></button></div>`, true);
+  // 第 6 輪：倒數 5 秒沒選就自動進下一關（按任何按鈕就停止倒數）
+  let left = D.CLEAR_COUNTDOWN;
+  stopCountdown(); cdTimer = setInterval(() => {
+    left--; const el = $('#cdNum'); if (el) el.textContent = `(${left})`;
+    if (left <= 0) { stopCountdown(); if ($('#cdNum')) { hideModal(); G.game.nextStage(); } }
+  }, 1000);
 };
+let cdTimer = 0;
+function stopCountdown() { clearInterval(cdTimer); cdTimer = 0; }
+ui.stopCountdown = stopCountdown;
 ui.togglePause = () => {
   const R = G.game.R; if (!R || R.phase === 'over' || R.phase === 'clear') return;
   if (!$('#modal').hidden) { if (!ui.modalLock) closeModal(); return; }
@@ -204,6 +213,7 @@ function settingsModal() {
 let hardArm = 0;
 document.addEventListener('click', e => {
   const q = s => e.target.closest(s);
+  if (cdTimer && e.target.closest('#modal button, #skillbar button, #topbar button')) stopCountdown();
   if (q('[data-start]')) return startGame(1);
   if (q('[data-namesave]')) return saveName();
   const tb = q('[data-tab]'); if (tb) { prepTab = tb.dataset.tab; return prepModal(); }
