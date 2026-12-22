@@ -77,6 +77,19 @@ A.flash = (src, key) => {
 };
 A.enemy = (id, def) => A.sprite(def.kind === 'dog' ? A.DOG : A.CAT, def.pal, 'en_' + id);
 A.ship = () => A.sprite(A.SHIP, null, 'ship');
+// 第 3 輪：組裝飛機（17×15）。lo＝{ nose, body, wing, tail } 部件 id
+A.part = (type, id) => { const p = G.D.PARTS[type].find(q => q.id === id) || G.D.PARTS[type][0]; return A.sprite(p.px, p.pal, 'pt_' + p.id); };
+A.plane = lo => {
+  const key = 'pl_' + lo.nose + lo.body + lo.wing + lo.tail; if (cache[key]) return cache[key];
+  const c = document.createElement('canvas'); c.width = 17; c.height = 15;
+  const x = c.getContext('2d'), wing = A.part('wing', lo.wing);
+  x.drawImage(wing, 0, 6);
+  x.save(); x.translate(17, 0); x.scale(-1, 1); x.drawImage(wing, 0, 6); x.restore();   // 右翅鏡像
+  x.drawImage(A.part('tail', lo.tail), 3, 12);
+  x.drawImage(A.part('body', lo.body), 6, 5);
+  x.drawImage(A.part('nose', lo.nose), 6, 0);
+  return (cache[key] = c);
+};
 A.crown = () => A.sprite(A.CROWN, null, 'crown');
 // 《貓狗裝盔甲》Boss 圖：G.BOSS_PIXELS[id] = [寬, 高, base64 RGBA]
 A.boss = id => {

@@ -9,6 +9,16 @@ x.imageSmoothingEnabled = false;
 let R = null;               // 本局狀態
 const game = G.game = { get R() { return R; } };
 
+// 第 3 輪：由部件算能力值（傷害、愛心、速度、閃避率 1~50%）
+const partOf = (type, id) => D.PARTS[type].find(q => q.id === id) || D.PARTS[type][0];
+game.stats = lo => ({
+  dmg: partOf('nose', lo.nose).dmg, hearts: partOf('body', lo.body).hearts, speed: partOf('wing', lo.wing).speed,
+  dodge: Math.max(D.DODGE_MIN, Math.min(D.DODGE_MAX, partOf('tail', lo.tail).dodge)),
+});
+const loadout = () => (G.S && G.S.loadout) || D.DEFAULT_LOADOUT;
+// 整備後套用到本局：愛心上限跟著機身變，現有愛心不會超過上限
+game.applyLoadout = () => { if (!R) return; R.st = game.stats(loadout()); R.maxHp = R.st.hearts; R.hp = Math.min(R.hp, R.maxHp); };
+
 // 技能效果（預留）：key＝D.SKILLS 的 id，函式收到本局狀態 R。之後補技能時寫在這裡。
 //   例：G.SKILL_FX.skill1 = R => { R.ebullets.length = 0; };
 G.SKILL_FX = {};
@@ -19,24 +29,24 @@ const clouds = Array.from({ length: 6 }, (_, i) => ({ x: Math.random() * W, y: i
 
 // ---------------- 開局／關卡 ----------------
 game.start = (stage = 1, keep) => {
-  const p = D.PLAYER;
+  const st = game.stats(loadout());
   R = {
-    stage, score: keep ? keep.score : 0, hp: keep ? keep.hp : p.hp, power: keep ? keep.power : 1, energy: keep ? keep.energy : 0,
+    stage, st, maxHp: st.hearts, score: keep ? keep.score : 0, hp: keep ? Math.min(st.hearts, keep.hp) : st.hearts, power: keep ? keep.power : 1, energy: keep ? keep.energy : 0,
     pl: { x: W / 2, y: H - 50, inv: 1, fire: 0 },
     bullets: [], ebullets: [], enemies: [], drops: [], fx: [], texts: [],
     t: 0, waveT: 1, phase: 'play', phaseT: 0, boss: null,
-    skillCd: D.SKILLS.map(() => 0), kills: 0, shake: 0,
+    skillCd: Array(D.SKILL_SLOTS).fill(0), kills: 0, shake: 0,
   };
   G.paused = false;
 };
-game.nextStage = () => { const k = { score: R.score, hp: Math.min(D.PLAYER.maxHp, R.hp + 1), power: R.power, energy: R.energy }; game.start(R.stage + 1, k); };
+game.nextStage = () => { const k = { score: R.score, hp: Math.min(R.maxHp, R.hp + 1), power: R.power, energy: R.energy }; game.start(R.stage + 1, k); };
 const hpMul = () => 1 + (R.stage - 1) * 0.35;
 const sky = () => D.SKY[(R ? R.stage - 1 : 0) % D.SKY.length];
 
 // ---------------- 產生敵人 ----------------
 function spawnEnemy(id, ex, ey, extra) {
   const d = D.ENEMIES[id], img = A.enemy(id, d), sc = d.big ? 3 : SC;
-  const e = Object.assign({ id, d, img, sc, w: img.width * sc, h: img.height * sc, x: ex, y: ey, x0: ex, hp: Math.ceil(d.hp * hpMul()), age: 0, shot: d.shoot ? d.shoot * (0.5 + Math.random()) : 0, hit: 0, vx: 0, vy: d.sp }, extra || {});
+  const e = Object.assign({ id, d, img, sc, w: img.width * sc, h: img.height * sc, x: ex, y: ey, x0: ex, hp: d.elite ? Math.ceil(d.hp * D.ELITE_HP_MUL * hpMul()) : 1, age: 0, shot: d.shoot ? d.shoot * (0.5 + Math.random()) : 0, hit: 0, vx: 0, vy: d.sp }, extra || {});
   R.enemies.push(e);
 }
 function spawnWave() {
@@ -61,7 +71,7 @@ function spawnBoss() {
 // ---------------- 子彈 ----------------
 function firePlayer() {
   const p = R.pl, lv = R.power, sp = -320;
-  const shot = (dx, ang) => R.bullets.push({ x: p.x + dx, y: p.y - 12, vx: Math.sin(ang) * -sp, vy: Math.cos(ang) * sp, dmg: 1 });
+  const shot = (dx, ang) => R.bullets.push({ x: p.x + dx, y: p.y - 15, vx: Math.sin(ang) * -sp, vy: Math.cos(ang) * sp, dmg: R.st.dmg });
   if (lv === 1) shot(0, 0);
   else if (lv === 2) { shot(-4, 0); shot(4, 0); }
   else if (lv === 3) { shot(0, 0); shot(-6, -0.18); shot(6, 0.18); }
@@ -95,7 +105,9 @@ cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', 
 
 // ---------------- 技能（預留）----------------
 game.useSkill = i => {
-  const d = D.SKILLS[i]; if (!d || !R) return;
+  const sid = loadout().skills[i], d = D.SKILLS.find(s => s.id === sid);
+  if (!R) return;
+  if (!d) { G.ui && G.ui.toast(t('這個欄位沒有放技能，到「整備」設定')); return; }
   const fx = G.SKILL_FX[d.id];
   if (d.locked || !fx) { G.ui && G.ui.toast(t('技能開發中，敬請期待！')); return; }
   if (R.skillCd[i] > 0) { G.ui && G.ui.toast(t('技能冷卻中')); return; }
@@ -107,11 +119,12 @@ game.useSkill = i => {
 function boom(bx, by, col, n) {
   for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = 30 + Math.random() * 110; R.fx.push({ x: bx, y: by, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 0.4 + Math.random() * 0.4, col: Math.random() < 0.5 ? col : '#ffe600', sz: Math.random() < 0.3 ? 3 : 2 }); }
 }
-const popText = (tx, ty, s, col) => R.texts.push({ x: tx, y: ty, s, col: col || '#fff', life: 0.8 });
+const popText = (tx, ty, s, col, size) => { if (R.texts.length > 60) R.texts.shift(); R.texts.push({ x: tx, y: ty, s, col: col || '#fff', life: 0.8, size: size || 8 }); };
 const hitBox = (a, ax, ay, aw, ah) => Math.abs(a.x - ax) < aw / 2 && Math.abs(a.y - ay) < ah / 2;
 
 function hurtPlayer() {
   const p = R.pl; if (p.inv > 0 || R.phase === 'over' || R.phase === 'clear') return;
+  if (Math.random() * 100 < R.st.dodge) { p.inv = D.PLAYER.dodgeInv; popText(p.x, p.y - 18, t('閃避!'), '#00e5ff'); return; }
   R.hp--; p.inv = D.PLAYER.inv; R.power = Math.max(1, R.power - 1); R.shake = 0.3;
   boom(p.x, p.y, '#00e5ff', 18);
   if (R.hp <= 0) { R.phase = 'over'; R.phaseT = 0; boom(p.x, p.y, '#ff2e88', 40); }
@@ -140,7 +153,7 @@ game.step = dt => {
 
   // 玩家移動
   const kx = (keys.arrowright || keys.d ? 1 : 0) - (keys.arrowleft || keys.a ? 1 : 0), ky = (keys.arrowdown || keys.s ? 1 : 0) - (keys.arrowup || keys.w ? 1 : 0);
-  if (kx || ky) { const l = Math.hypot(kx, ky); p.x = Math.max(8, Math.min(W - 8, p.x + kx / l * D.PLAYER.speed * dt)); p.y = Math.max(20, Math.min(H - 12, p.y + ky / l * D.PLAYER.speed * dt)); }
+  if (kx || ky) { const l = Math.hypot(kx, ky); p.x = Math.max(8, Math.min(W - 8, p.x + kx / l * R.st.speed * dt)); p.y = Math.max(20, Math.min(H - 12, p.y + ky / l * R.st.speed * dt)); }
   p.inv = Math.max(0, p.inv - dt);
   R.skillCd = R.skillCd.map(c => Math.max(0, c - dt));
   if (R.phase !== 'clear') { p.fire -= dt; if (p.fire <= 0) { firePlayer(); p.fire = D.PLAYER.fire * (R.power >= 5 ? 0.8 : 1); } }
@@ -173,12 +186,14 @@ game.step = dt => {
     for (const e of R.enemies) {
       if (e.hp <= 0 || !hitBox(b, e.x, e.y, e.w * 0.85, e.h * 0.85)) continue;
       e.hp -= b.dmg; e.hit = 0.06; b.used = 1;
+      if (e.d.elite) popText(b.x + (Math.random() - 0.5) * 8, b.y, String(b.dmg), '#ffffff', 7);
       if (e.hp <= 0 && !e.dead) { e.dead = 1; killEnemy(e); }
       break;
     }
     const bs = R.boss;
     if (!b.used && bs && bs.hp > 0 && bs.y > 0 && hitBox(b, bs.x, bs.y, bs.w * 0.8, bs.h * 0.8)) {
       bs.hp -= b.dmg; bs.hit = 0.05; b.used = 1;
+      popText(b.x + (Math.random() - 0.5) * 10, b.y, String(b.dmg), '#ffe600', 7);
       if (Math.random() < 0.3) boom(b.x, b.y, '#fff', 2);
       if (bs.hp <= 0) bossDown();
     }
@@ -206,14 +221,14 @@ game.step = dt => {
   }
 
   // 敵方子彈
-  R.ebullets = R.ebullets.filter(b => { b.x += b.vx * dt; b.y += b.vy * dt; if (Math.abs(b.x - p.x) < 4 && Math.abs(b.y - p.y) < 5) { hurtPlayer(); return false; } return b.y > -10 && b.y < H + 10 && b.x > -10 && b.x < W + 10; });
+  R.ebullets = R.ebullets.filter(b => { b.x += b.vx * dt; b.y += b.vy * dt; if (Math.abs(b.x - p.x) < 5 && Math.abs(b.y - p.y) < 6) { hurtPlayer(); return false; } return b.y > -10 && b.y < H + 10 && b.x > -10 && b.x < W + 10; });
 
   // 掉落物
   R.drops = R.drops.filter(d => {
     d.y += 45 * dt;
     if (Math.abs(d.x - p.x) < 14 && Math.abs(d.y - p.y) < 14) {
       if (d.k === 'power') { if (R.power < D.POWER_MAX) { R.power++; popText(p.x, p.y - 16, t('火力 UP!'), '#7dff4f'); } else { R.score += 500; popText(p.x, p.y - 16, '+500', '#ffe600'); } }
-      else { R.hp = Math.min(D.PLAYER.maxHp, R.hp + 1); popText(p.x, p.y - 16, '+❤', '#ff5c8a'); }
+      else { R.hp = Math.min(R.maxHp, R.hp + 1); popText(p.x, p.y - 16, '+❤', '#ff5c8a'); }
       return false;
     }
     return d.y < H + 10;
@@ -265,15 +280,16 @@ function draw() {
   R.ebullets.forEach(b => { const bx = Math.round(b.x), by = Math.round(b.y); x.fillStyle = '#12002b'; x.fillRect(bx - 3, by - 3, 6, 6); x.fillStyle = b.col; x.fillRect(bx - 2, by - 2, 4, 4); x.fillStyle = '#fff'; x.fillRect(bx - 1, by - 1, 1, 1); });
   const p = R.pl;
   if (R.phase !== 'over' && !(p.inv > 0 && Math.floor(p.inv * 15) % 2)) {
-    const sh = A.ship();
-    x.drawImage(sh, Math.round(p.x - sh.width), Math.round(p.y - sh.height), sh.width * 2, sh.height * 2);
-    x.fillStyle = Math.random() < 0.5 ? '#ff7a00' : '#ffe600'; x.fillRect(Math.round(p.x) - 2, Math.round(p.y) + 9, 4, 3 + Math.floor(Math.random() * 5));
+    const sh = A.plane(loadout());   // 17×15 放大 2 倍，中心在 p
+    x.fillStyle = Math.random() < 0.5 ? '#ff7a00' : '#ffe600'; x.fillRect(Math.round(p.x) - 2, Math.round(p.y) + 14, 4, 3 + Math.floor(Math.random() * 5));
+    x.drawImage(sh, Math.round(p.x - 17), Math.round(p.y - 15), 34, 30);
   }
   R.fx.forEach(f => { x.fillStyle = f.col; x.fillRect(Math.round(f.x), Math.round(f.y), f.sz, f.sz); });
-  R.texts.forEach(o => txt(o.s, o.x, o.y, 8, o.col));
+  R.texts.forEach(o => txt(o.s, o.x, o.y, o.size, o.col));
 
   // HUD
-  for (let i = 0; i < R.hp; i++) x.drawImage(HEART, 6 + i * 16, 6, 14, 14);
+  for (let i = 0; i < R.maxHp; i++) { x.globalAlpha = i < R.hp ? 1 : 0.25; x.drawImage(HEART, 6 + i * 16, 6, 14, 14); }
+  x.globalAlpha = 1;
   txt('PWR ' + (R.power >= D.POWER_MAX ? 'MAX' : R.power), W - 6, 13, 8, '#7dff4f', 'right');
   if (R.phase === 'play') { x.fillStyle = '#12002b'; x.fillRect(6, H - 8, W - 12, 4); x.fillStyle = '#ffe600'; x.fillRect(6, H - 8, (W - 12) * Math.min(1, R.t / D.STAGE_LEN), 4); }
   if (R.phase === 'warn' && Math.floor(R.phaseT * 4) % 2 === 0) { x.fillStyle = 'rgba(255,0,60,.35)'; x.fillRect(0, H / 2 - 22, W, 44); txt('WARNING!!', W / 2, H / 2 - 6, 18, '#ffe600'); txt(t('關底頭目來襲'), W / 2, H / 2 + 12, 9, '#fff'); }
