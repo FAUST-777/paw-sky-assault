@@ -48,7 +48,7 @@ D.PARTS = {
 };
 // 第 4 輪：部件加上副能力（機頭 critDmg 暴傷%、翅膀 atk 攻速%、尾翼 crit 暴率%）與 price 商店售價（台幣），need 關卡到了才能買
 D.CRIT_MAX = 60;
-D.DEFAULT_LOADOUT = { nose: 'n1', body: 'b1', wing: 'w1', tail: 't1', skills: ['skill1', 'skill2', 'skill3'] };
+D.DEFAULT_LOADOUT = { nose: 'n1', body: 'b1', wing: 'w1', tail: 't1', skills: ['A1', 'B1', 'C1'] };
 D.SKILL_SLOTS = 3;
 D.POWER_MAX = 5;
 // 第 4 輪：分數改成台幣（D.MONEY 前綴），整備的商店可買部件與「子彈 Power 保底」：每關開局至少這個等級、被打中也不會掉到它以下
@@ -117,12 +117,57 @@ D.WAVE_GAP = 2.6;
 
 D.DROP = { power: 0.10, heart: 0.03 };
 
-// 技能（預留）：技能池。之後在這裡補 n／i／cd／cost／desc，並在 game.js 的 G.SKILL_FX 寫效果；整備畫面把技能放進 3 個欄位
-D.SKILLS = [
-  { id: 'skill1', n: '技能一', i: '❓', cd: 0, cost: 0, locked: true },
-  { id: 'skill2', n: '技能二', i: '❓', cd: 0, cost: 0, locked: true },
-  { id: 'skill3', n: '技能三', i: '❓', cd: 0, cost: 0, locked: true },
+// 第 5 輪：技能體系。三條體系各 7 個技能，每個 D.SKILL_COST 台幣解鎖、可免費重置（退回台幣），存 S.skillNodes。
+//   每條第 1 個是主動技能（放進 3 個欄位，按 1/2/3 施放），其餘是被動，解鎖就生效。傷害單位「顆」＝1 顆子彈的傷害（機頭傷害）。
+D.SKILL_COST = 7;
+D.TREES = [
+  { k: 'A', n: '飛彈快遞', i: '🚀', nodes: [
+    { id: 'A1', n: '飛彈派對', active: true, desc: '無敵 2 秒／CD 20 秒：2 秒內往全畫面平均發射 10 顆飛彈大爆炸，高額傷害並清除敵人子彈' },
+    { id: 'A2', n: '自動飛彈倉', desc: '每 0.6 秒左右各發射 1 顆追蹤小飛彈（2 顆子彈傷害）' },
+    { id: 'A3', n: '飛彈寄生', desc: '任何方式殺死敵人，敵人原地散開 8 顆追蹤飛彈' },
+    { id: 'A4', n: '莽撞飛彈', desc: '任何飛彈撞到敵人子彈都會把子彈消除' },
+    { id: 'A5', n: '飛彈特價', desc: '每 1 秒左右各丟出 5 顆高速飛彈往正前方（4 顆子彈傷害）' },
+    { id: 'A6', n: '懷孕飛彈', desc: '每 2 秒發出大飛彈，往前一小段後爆炸消除子彈，再 360 度噴出 10 顆追蹤飛彈（2 顆子彈傷害）' },
+    { id: 'A7', n: '跨年飛彈', desc: '所有飛彈命中時額外小範圍爆炸（1 顆子彈傷害）' },
+  ] },
+  { k: 'B', n: '量子光線', i: '💠', nodes: [
+    { id: 'B1', n: '量子光環', active: true, desc: '無敵 3 秒／CD 22 秒：3 秒內光環包圍飛機，光環傷害＝3 顆子彈' },
+    { id: 'B2', n: '量子力學', desc: '子彈變成紫色光束，打到敵人朝附近敵人折射，可反射 2 次；Power 提升改成增加往前的光束、不再散開' },
+    { id: 'B3', n: '量子糾纏', desc: '紫光束打到螢幕邊緣或敵人都會反彈，反彈次數 +3，每次反彈傷害 +1 顆子彈' },
+    { id: 'B4', n: '雙縫干涉', desc: '每次反射多 1 道紫光束，朝反射方向的反方向射出' },
+    { id: 'B5', n: '量子穿隧', desc: '所有紫光束傷害 +1 顆子彈' },
+    { id: 'B6', n: '量化交易', desc: '每 1 秒左右各射出 1 道紫光束，飛一段後 90 度轉往上方' },
+    { id: 'B7', n: '薛丁格貓貓', desc: '所有紫光束暴率 +20%、暴傷 +50%' },
+  ] },
+  { k: 'C', n: '3D列印', i: '🖨', nodes: [
+    { id: 'C1', n: '印出假體', active: true, desc: '無敵 1 秒／CD 24 秒：印出一台假飛機飛到前方停住吸引砲火，被打 5 下後全螢幕大爆炸，消除子彈並造成傷害' },
+    { id: 'C2', n: '列印無人機', desc: '每 10 秒在左右各補 1 台永久小飛機：擋子彈、血量 5、爆掉中範圍爆炸消除子彈，跟著本體發射 LV1 子彈' },
+    { id: 'C3', n: '列印肉盾無人機', desc: '每 8 秒在正前方補 1 台永久小飛機：擋子彈、血量 8、爆掉中範圍爆炸消除子彈' },
+    { id: 'C4', n: '無人機優化', desc: '左右小飛機的子彈 Power 跟著本體，最多到 LV3' },
+    { id: 'C5', n: '列印加速', desc: '所有列印無人機的秒數 -4' },
+    { id: 'C6', n: '飛機幫派', desc: '每有 1 台小飛機：速度 +10%、暴率 +5%、全體閃避 +5%（上限 50%），小飛機閃避＝本體' },
+    { id: 'C7', n: '列印世界', desc: '每 10 秒在左右外側再各補 1 台小飛機（左右各兩台），效果同左右小飛機' },
+  ] },
 ];
+// 主動技能（技能欄位用）：id 對應 D.TREES 的節點，效果在 game.js 的 G.SKILL_FX
+D.SKILLS = [
+  { id: 'A1', n: '飛彈派對', i: '🚀', cd: 20, cost: 0 },
+  { id: 'B1', n: '量子光環', i: '💠', cd: 22, cost: 0 },
+  { id: 'C1', n: '印出假體', i: '🖨', cd: 24, cost: 0 },
+];
+// 技能數值
+D.SK = {
+  missileCap: 160, beamCap: 260, beamSpeed: 380, missileSpeed: 210,
+  partyN: 10, partyGap: 0.2, partyR: 46, partyDmg: 8, partyInv: 2,
+  autoGap: 0.6, autoDmg: 2, parasiteN: 8, parasiteDmg: 1,
+  saleGap: 1, saleN: 5, saleDmg: 4, saleSpeed: 480,
+  babyGap: 2, babyR: 30, babyDmg: 3, babyN: 10, babyKidDmg: 2, nyR: 14, nyDmg: 1,
+  auraT: 3, auraR: 36, auraDmg: 3, auraTick: 0.25,
+  beamBounce: 2, entangleBounce: 3, tradeGap: 1, tradeTurn: 0.14,
+  decoyInv: 1, decoyHp: 5, decoyDmg: 10, decoyMaxT: 12,
+  droneGap: 10, tankGap: 8, worldGap: 10, fastGap: 4, droneHp: 5, tankHp: 8, droneR: 36, droneDmg: 4, droneLvMax: 3,
+};
+D.DRONE_SLOTS = { L1: [-22, 6], R1: [22, 6], L2: [-40, 14], R2: [40, 14], F: [0, -30] };
 
 D.OTHER_GAMES = [
   { u: 'https://sky-rift-idle.vercel.app', n: '天空裂洞物語', i: '☁️' },

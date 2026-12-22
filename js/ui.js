@@ -13,6 +13,9 @@ function load() { try { S = JSON.parse(localStorage.getItem(D.SAVE_KEY)) || {}; 
   S.loadout = Object.assign({}, G.D.DEFAULT_LOADOUT, S.loadout || {}); S.loadout.skills = (S.loadout.skills || []).slice(0, D.SKILL_SLOTS); while (S.loadout.skills.length < D.SKILL_SLOTS) S.loadout.skills.push('');
   // 第 4 輪：台幣錢包、子彈 Power 保底、已購買部件（舊存檔：已經過關解鎖的部件直接算買過）
   S.money = S.money || 0; S.powerLv = S.powerLv || 1;
+  // 第 5 輪：技能節點；舊的預留技能欄位 skill1~3 換成三個主動技能
+  S.skillNodes = Array.isArray(S.skillNodes) ? S.skillNodes : [];
+  S.loadout.skills = S.loadout.skills.map((id, i) => /^skill\d$/.test(id) ? D.DEFAULT_LOADOUT.skills[i] : id);
   if (!Array.isArray(S.owned)) S.owned = Object.values(D.PARTS).flat().filter(p => p.price && p.need <= S.cleared).map(p => p.id);
   G.S = S; G.settings = S.settings; }
 const save = () => { try { localStorage.setItem(D.SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式存不了就算了 */ } };
@@ -69,7 +72,7 @@ ui.hudTick = () => {
 const skillDef = id => D.SKILLS.find(s => s.id === id);
 function skillbar() {
   $('#skillbar').innerHTML = `<button class="skill prep" data-prep><span class="ic">🔧</span><span>${t('整備')}</span></button><div class="energy"><span>⚡ ${t('能量')}</span><div class="bar"><i id="energyBar"></i></div></div>` +
-    S.loadout.skills.map((sid, i) => { const d = skillDef(sid); return d ? `<button class="skill${d.locked ? ' locked' : ''}" data-skill="${i}"><span class="key">${i + 1}</span><span class="ic">${d.i}</span><span>${d.locked ? t('待開放') : t(d.n)}</span><i class="cd" id="cd${i}"></i></button>`
+    S.loadout.skills.map((sid, i) => { const d = skillDef(sid), lk = d && !S.skillNodes.includes(d.id); return d ? `<button class="skill${lk ? ' locked' : ''}" data-skill="${i}"><span class="key">${i + 1}</span><span class="ic">${d.i}</span><span>${lk ? t('未解鎖') : t(d.n)}</span><i class="cd" id="cd${i}"></i></button>`
       : `<button class="skill locked" data-skill="${i}"><span class="key">${i + 1}</span><span class="ic">＋</span><span>${t('空欄位')}</span></button>`; }).join('');
 }
 
@@ -86,11 +89,10 @@ function statPanel(st) {
 const partVal = (k, p) => k === 'nose' ? `${p.dmg}・${t('暴傷')}${p.critDmg}%` : k === 'body' ? '❤×' + p.hearts : k === 'wing' ? `${p.speed}・${t('攻速')}${p.atk}%` : `${p.dodge}%・${t('暴率')}${p.crit}%`;
 function prepModal() {
   const lo = S.loadout, st = G.game.stats(lo), keep = $('#modalBody').scrollTop;
-  const tabs = `<div class="tabs"><button class="${prepTab === 'build' ? 'on' : ''}" data-tab="build">🔧 ${t('組裝')}</button><button class="${prepTab === 'shop' ? 'on' : ''}" data-tab="shop">🛒 ${t('商店')}</button><span class="wallet">💰 ${money(S.money)}</span></div>`;
+  const tabs = `<div class="tabs"><button class="${prepTab === 'build' ? 'on' : ''}" data-tab="build">🔧 ${t('組裝')}</button><button class="${prepTab === 'skill' ? 'on' : ''}" data-tab="skill">✨ ${t('技能')}</button><button class="${prepTab === 'shop' ? 'on' : ''}" data-tab="shop">🛒 ${t('商店')}</button><span class="wallet">💰 ${money(S.money)}</span></div>`;
   const build = `${D.PART_TYPES.map(pt => `<div class="sgroup"><div class="slabel">${pt.i} ${t(pt.n)} <span class="muted small">（${t('影響{s}', { s: t(pt.stat) })}）</span></div><div class="parts">${D.PARTS[pt.k].map(p => {
       const own = partOwned(p), ok = partUnlocked(p);
-      return `<button class="part${lo[pt.k] === p.id ? ' on' : ''}" data-part="${pt.k}" data-pid="${p.id}"${own || ok ? '' : ' disabled'}><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}</span><em>${own ? partVal(pt.k, p) : ok ? '🛒 ' + money(p.price) : '🔒 ' + t('通過第 {n} 關', { n: p.need })}</em></button>`; }).join('')}</div></div>`).join('')}
-    <div class="sgroup"><div class="slabel">✨ ${t('技能配置')}</div><p class="muted small">${t('技能還在開發中，之後會陸續開放。對應鍵盤 1／2／3。')}</p><div class="slots">${lo.skills.map((sid, i) => `<label>${t('欄位 {n}', { n: i + 1 })}<select data-slot="${i}"><option value="">${t('— 空 —')}</option>${D.SKILLS.map(d => `<option value="${d.id}"${sid === d.id ? ' selected' : ''}>${d.i} ${t(d.n)}${d.locked ? '（' + t('待開放') + '）' : ''}</option>`).join('')}</select></label>`).join('')}</div></div>`;
+      return `<button class="part${lo[pt.k] === p.id ? ' on' : ''}" data-part="${pt.k}" data-pid="${p.id}"${own || ok ? '' : ' disabled'}><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}</span><em>${own ? partVal(pt.k, p) : ok ? '🛒 ' + money(p.price) : '🔒 ' + t('通過第 {n} 關', { n: p.need })}</em></button>`; }).join('')}</div></div>`).join('')}`;
   const nextPw = S.powerLv + 1, pwCost = D.POWER_SHOP[nextPw];
   const shop = `<p class="muted small">${t('打怪賺台幣，買下的部件會自動裝上。部件要先通過指定關卡才會上架。')}</p>
     <div class="sgroup"><div class="slabel">🔫 ${t('子彈 Power 保底')} <span class="muted small">（${t('每關開局至少這個等級，被打中也不會掉到它以下')}）</span></div>
@@ -100,11 +102,30 @@ function prepModal() {
       return `<div class="shoprow"><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}<small class="muted"> ${partVal(pt.k, p)}</small></span>${own ? `<em>✔ ${t('已擁有')}</em>` : ok ? `<button class="primary" data-buy="${pt.k}:${p.id}"${S.money < p.price ? ' disabled' : ''}>${money(p.price)}</button>` : `<em>🔒 ${t('通過第 {n} 關', { n: p.need })}</em>`}</div>`; }).join('')}</div>`).join('')}`;
   modal(`<h2>🔧 ${t('整備')}</h2>
     <div class="prev"><canvas id="prepCv" width="17" height="15"></canvas></div>
-    ${statPanel(st)}${tabs}${prepTab === 'shop' ? shop : build}
+    ${statPanel(st)}${tabs}${prepTab === 'shop' ? shop : prepTab === 'skill' ? skillTab() : build}
     <div class="brow"><button class="primary" data-prepdone>✔ ${t('完成')}</button></div>`);
   $('#modalBody').scrollTop = keep;
   const pc = $('#prepCv').getContext('2d'); pc.imageSmoothingEnabled = false; pc.drawImage(G.A.plane(lo), 0, 0);
   document.querySelectorAll('[data-pv]').forEach(c => { const [k, id] = c.dataset.pv.split(':'), img = G.A.part(k, id); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); });
+}
+// 第 5 輪：技能分頁（三條體系，每個 NT$7 解鎖，免費重置退回台幣）
+function skillTab() {
+  const n = S.skillNodes.length;
+  return `<p class="muted small">${t('每個技能 {c} 解鎖，可以隨時免費重置（台幣全部退回）。第一個是主動技能，要放進下面的欄位，按 1／2／3 或底部按鈕施放；其他是被動，解鎖就生效。', { c: money(D.SKILL_COST) })}</p>
+    ${D.TREES.map(tr => `<div class="sgroup"><div class="slabel">${tr.i} ${t(tr.n)}</div>${tr.nodes.map(nd => { const own = S.skillNodes.includes(nd.id);
+      return `<div class="shoprow skrow${own ? ' own' : ''}"><span><b>${t(nd.n)}</b>${nd.active ? `<i class="tag">${t('主動')}</i>` : ''}<small class="muted">${t(nd.desc)}</small></span>${own ? `<em>✔</em>` : `<button class="primary" data-sk="${nd.id}"${S.money < D.SKILL_COST ? ' disabled' : ''}>${money(D.SKILL_COST)}</button>`}</div>`; }).join('')}</div>`).join('')}
+    <div class="sgroup"><div class="slabel">🎮 ${t('主動技能欄位')}</div><div class="slots">${S.loadout.skills.map((sid, i) => `<label>${t('欄位 {n}', { n: i + 1 })}<select data-slot="${i}"><option value="">${t('— 空 —')}</option>${D.SKILLS.map(d => `<option value="${d.id}"${sid === d.id ? ' selected' : ''}>${d.i} ${t(d.n)}${S.skillNodes.includes(d.id) ? '' : '（' + t('未解鎖') + '）'}</option>`).join('')}</select></label>`).join('')}</div></div>
+    <div class="wrow"><button data-skreset${n ? '' : ' disabled'}>🔄 ${t('免費重置技能（退回 {m}）', { m: money(n * D.SKILL_COST) })}</button></div>`;
+}
+function buySkill(id) {
+  if (S.skillNodes.includes(id)) return;
+  if (S.money < D.SKILL_COST) { ui.toast(t('台幣不夠'), 'bad'); return; }
+  S.money -= D.SKILL_COST; S.skillNodes.push(id); save(); G.game.refreshSkills(); skillbar(); prepModal();
+}
+function resetSkills() {
+  const n = S.skillNodes.length; if (!n) return;
+  S.money += n * D.SKILL_COST; S.skillNodes = []; save(); G.game.refreshSkills(); skillbar();
+  ui.toast(t('技能已重置，退回 {m}', { m: money(n * D.SKILL_COST) }), 'good'); prepModal();
 }
 function buyPart(k, id) {
   const p = D.PARTS[k].find(q => q.id === id); if (!p || partOwned(p) || !partUnlocked(p)) return;
@@ -188,6 +209,8 @@ document.addEventListener('click', e => {
   const tb = q('[data-tab]'); if (tb) { prepTab = tb.dataset.tab; return prepModal(); }
   const by = q('[data-buy]'); if (by) { if (by.disabled) return; const [k, id] = by.dataset.buy.split(':'); return buyPart(k, id); }
   if (q('[data-buypow]')) return buyPower();
+  const sb = q('[data-sk]'); if (sb) { if (sb.disabled) return; return buySkill(sb.dataset.sk); }
+  if (q('[data-skreset]')) return resetSkills();
   const pb = q('[data-part]'); if (pb) { if (pb.disabled) return; const pp = D.PARTS[pb.dataset.part].find(p => p.id === pb.dataset.pid); if (!partOwned(pp)) { prepTab = 'shop'; return prepModal(); } S.loadout[pb.dataset.part] = pb.dataset.pid; save(); return prepModal(); }
   if (q('[data-prepdone]')) return prepDone();
   if (q('[data-prep]')) return prepModal();
@@ -200,7 +223,7 @@ document.addEventListener('click', e => {
   if (q('[data-continue]')) { const st = G.game.R.stage; return startGame(st); }
   if (q('[data-next]')) { hideModal(); G.game.nextStage(); return; }
   if (q('[data-totitle]')) { hideModal(); record(); G.game.start(1); G.paused = true; $('#title').hidden = false; return; }
-  const sk = q('[data-skill]'); if (sk) { G.game.R ? G.game.useSkill(+sk.dataset.skill) : ui.toast(t('技能開發中，敬請期待！')); return; }
+  const sk = q('[data-skill]'); if (sk) { G.game.R && $('#title').hidden ? G.game.useSkill(+sk.dataset.skill) : ui.toast(t('出擊中才能施放技能')); return; }
   if (q('[data-secret]')) {
     const v = $('#secretCode').value.trim(), R = G.game.R;
     if (v !== D.SECRET_CODE) { ui.toast(t('密碼不對喔'), 'bad'); return; }

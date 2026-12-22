@@ -72,3 +72,8 @@ a.donate{display:inline-block;background:#ff2e88;color:#fff;border:3px solid #12
 .shoprow canvas{width:40px;height:28px;image-rendering:pixelated;object-fit:contain}.shoprow em{font-style:normal;color:#7dff4f}
 .shoprow button{padding:5px 8px;font-size:12px;white-space:nowrap}.shoprow button:disabled{opacity:.45;cursor:not-allowed}
 #scoreTxt{font-size:14px}
+/* 第 5 輪：技能分頁 */
+.skrow{align-items:flex-start;border-bottom:1px dashed #3a1f7a}.skrow b{color:#fff}.skrow.own b{color:#7dff4f}
+.tag{font-style:normal;font-size:10px;background:#ff7a00;color:#12002b;padding:1px 4px;margin-left:6px}
+.wrow button:disabled{opacity:.45;cursor:not-allowed}
+.tabs button{padding:6px 8px}
