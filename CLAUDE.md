@@ -4,7 +4,7 @@
 - 開工前：`git fetch`，切到 `dev` 並拉到最新（`git checkout dev && git pull`）。
 - 每次改完：commit 後 push 到 `dev`。
 - 不要直接 push `main`：用戶說「上版／上板／部署」才把 `dev` 合併進 `main` 並 push（main 自動部署到 Vercel；`vercel.json` 關掉了 dev 分支部署）。
-- 正式網址：https://paw-sky-assault.vercel.app
+- 正式網址：尚未接 Vercel（預計 paw-sky-assault.vercel.app，用戶回家用的電腦再接）
 - 不要 push `claude/` 開頭的分支。
 
 ## 每輪改動
