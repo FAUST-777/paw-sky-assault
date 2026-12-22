@@ -1,0 +1,81 @@
+// 像素美術：全部用字串陣列畫，不用外部圖檔
+//   k 外框  m 盔甲  l 盔甲亮面  f 毛色  e 眼睛  p 鼻子  w 白  r 羽飾  y 金
+window.G = window.G || {};
+(function () {
+const A = G.A = {};
+const BASE = { k: '#12002b', e: '#00ffea', p: '#ff5c8a', w: '#ffffff', r: '#ff1f1f', y: '#ffe600', c: '#00e5ff', o: '#ff7a00', g: '#7dff4f', d: '#5a3a1a' };
+
+A.CAT = [
+  '..k..........k..',
+  '.kmk........kmk.',
+  '.kmlk..rr..klmk.',
+  'kmllmkkrrkkmllmk',
+  'kmlmmmmmmmmmmmmk',
+  'kmmmmmmmmmmmmmmk',
+  'kkkkkkkkkkkkkkkk',
+  'kffeefffffffeefk',
+  'kffeefffffffeefk',
+  'kffffffppffffffk',
+  'kwffffkkkkffffwk',
+  'kmmkkkkkkkkkkmmk',
+  '.kmmmmyyyymmmmk.',
+  '..kmmmmmmmmmmk..',
+  '...kkk....kkk...',
+];
+A.DOG = [
+  '....kkkkkkkk....',
+  '...kmllmmrrmk...',
+  '..kmlmmmmrrmmk..',
+  '.kmmmmmmmmmmmmk.',
+  'kkkkkkkkkkkkkkkk',
+  'kdkfeeffffeefkdk',
+  'kdkfeeffffeefkdk',
+  'kdkfffwwwwfffkdk',
+  'kdkffwwkkwwffkdk',
+  'kdk.kfwwwwfk.kdk',
+  '.k.kmmkkkkmmk.k.',
+  '...kmmyyyymmk...',
+  '...kmmmmmmmmk...',
+  '...kkk....kkk...',
+];
+A.SHIP = [
+  '......k......',
+  '.....kwk.....',
+  '.....kck.....',
+  '....kcwck....',
+  '...kccwcck...',
+  '..kyccwccyk..',
+  '.kyyccpccyyk.',
+  'kyyk.kck.kyyk',
+  'kkk..kok..kkk',
+  '......o......',
+];
+A.CROWN = [
+  'y..y..y',
+  'yy.y.yy',
+  'yyyyyyy',
+  'ypyyypy',
+];
+
+const cache = {};
+// 把字串圖轉成 canvas（快取）
+A.sprite = (rows, pal, key) => {
+  if (key && cache[key]) return cache[key];
+  const w = Math.max(...rows.map(r => r.length)), h = rows.length;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const x = c.getContext('2d'), P = Object.assign({}, BASE, pal || {});
+  rows.forEach((r, j) => { for (let i = 0; i < r.length; i++) { const ch = r[i]; if (ch === '.' || !P[ch]) continue; x.fillStyle = P[ch]; x.fillRect(i, j, 1, 1); } });
+  if (key) cache[key] = c;
+  return c;
+};
+// 白色剪影（受傷閃白）
+A.flash = (src, key) => {
+  if (cache[key]) return cache[key];
+  const c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  return (cache[key] = c);
+};
+A.enemy = (id, def) => A.sprite(def.kind === 'dog' ? A.DOG : A.CAT, def.pal, 'en_' + id);
+A.ship = () => A.sprite(A.SHIP, null, 'ship');
+A.crown = () => A.sprite(A.CROWN, null, 'crown');
+})();
