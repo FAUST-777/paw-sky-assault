@@ -4,4 +4,4 @@
 
 - 操作：拖曳／方向鍵（WASD）移動，自動射擊；1/2/3 技能（預留）；P／Esc 暫停
 - 純前端，直接開 `index.html` 就能玩
-- 線上版：尚未部署
+- 線上版：https://paw-sky-assault.vercel.app（push main 自動部署，dev 不部署）
