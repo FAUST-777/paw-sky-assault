@@ -56,11 +56,32 @@ function build(key) {
   return (cache[key] = c);
 }
 
-const T = G.terrain = { off: 0 };
+const T = G.terrain = { off: 0, route: [] };
+const ROUTE_LENGTH = D.GROUND_SPEED * D.STAGE_LEN + H;
 const clouds = Array.from({ length: 7 }, () => ({ x: Math.random() * W, y: Math.random() * H, w: 34 + Math.random() * 46, s: 55 + Math.random() * 35 }));
 T.biome = stage => D.BIOMES[D.STAGE_BIOME[(stage - 1) % D.STAGE_BIOME.length]];
+function sample(ids, count) {
+  const pool = [...ids];
+  return Array.from({ length: count }, () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+}
+T.start = () => {
+  const landmarks = sample(D.LANDMARKS, 3 + Math.floor(Math.random() * 2));
+  const sites = sample(D.GROUND_SITES, 4);
+  const stops = ['taipei101', ...sites.flatMap((id, i) => landmarks[i] ? [id, landmarks[i]] : [id])];
+  const gap = D.GROUND_SPEED * D.STAGE_LEN / (stops.length + 1);
+  const startLane = Math.floor(Math.random() * 2);
+  T.off = 0;
+  T.route = stops.map((id, i) => {
+    const img = G.A.scenery(id), w = img.width * PX, h = img.height * PX;
+    const lane = (startLane + i) % 2;
+    const cx = W * (lane ? 0.73 : 0.27) + (Math.random() - 0.5) * 20;
+    const cy = H * 0.61 - i * gap + (Math.random() - 0.5) * 14;
+    return { id, img, w, h, x: Math.round(cx - w / 2), y: Math.round(cy - h / 2) };
+  });
+};
+T.start();
 T.step = dt => {
-  T.off = (T.off + D.GROUND_SPEED * dt) % (H * 2);
+  T.off += D.GROUND_SPEED * dt;
   clouds.forEach(c => { c.y += c.s * dt; if (c.y > H + 30) { c.y = -30; c.x = Math.random() * W; c.w = 34 + Math.random() * 46; } });
 };
 function cloud(x, cx, cy, w, col, a) {
@@ -76,8 +97,13 @@ function cloud(x, cx, cy, w, col, a) {
 T.draw = (x, stage) => {
   const key = D.STAGE_BIOME[(stage - 1) % D.STAGE_BIOME.length], g = cache[key] || build(key), B = D.BIOMES[key];
   const prev = x.imageSmoothingEnabled; x.imageSmoothingEnabled = false;
-  const y0 = Math.round(T.off);
+  const y0 = Math.round(T.off % (H * 2));
   x.drawImage(g, 0, y0 - H * 2, W, H * 2); x.drawImage(g, 0, y0, W, H * 2);
+  // 地景跟地面等速。關底戰繼續捲動時，在畫面外銜接同一條路線。
+  for (const stop of T.route) {
+    const y = Math.round((T.off + stop.y + H + ROUTE_LENGTH) % ROUTE_LENGTH - H);
+    if (y + stop.h > 0 && y < H) x.drawImage(stop.img, stop.x, y, stop.w, stop.h);
+  }
   x.imageSmoothingEnabled = prev;
   // 雲影（在地面上）
   clouds.forEach(c => cloud(x, c.x + 14, c.y + 22, c.w, '#000', 0.16));

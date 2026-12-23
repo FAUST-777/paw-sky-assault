@@ -128,6 +128,7 @@ D.POWER_SHOP = [0, 0, 6000, 20000, 50000, 120000];   // 索引＝保底等級，
 D.STAGE_LEN = 38;                 // 每關幾秒後出 Boss
 D.ELITE_HP_MUL = 10;
 D.TOUGH_MUL = 0.6;                 // 第 6 輪 ×6 → 第 12 輪 ×1.2 → 第 13 輪基礎傷害 10→5，跟著減半維持擊殺時間
+D.BOSS_HP_MUL = 3;                 // 以實際原有血量為基準，精英怪沿用 TOUGH_MUL
 D.STAGE_HP_STEP = 0.12;            // 第 12 輪：每關敵人血量 +12%（原本 +35%）
 D.CLEAR_COUNTDOWN = 5;             // 第 6 輪：過關畫面倒數幾秒自動進下一關
 
@@ -233,6 +234,8 @@ D.BIOMES = {
 };
 // 每關的地形＝該關 Boss 在《貓狗裝盔甲》裡出沒的區域（順序對齊 D.BOSSES）
 D.STAGE_BIOME = ['grass', 'forest', 'dark', 'marsh', 'marsh', 'sand', 'marsh', 'basalt', 'basalt', 'grave', 'basalt', 'city', 'city', 'city'];
+D.LANDMARKS = ['eiffel', 'colosseum', 'bigBen', 'tajMahal', 'giza', 'sydneyOpera', 'statueOfLiberty', 'pisa'];
+D.GROUND_SITES = ['village', 'garden', 'manor', 'farm', 'city', 'school'];
 
 // 波次：每隔 gap 秒抽一組；stage 越後面越多
 D.WAVES = [

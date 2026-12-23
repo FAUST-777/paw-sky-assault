@@ -66,6 +66,7 @@ game.start = (stage = 1, keep) => {
     t: 0, waveT: 1, phase: 'play', phaseT: 0, boss: null,
     skillCd: Array(D.SKILL_SLOTS).fill(0), kills: 0, shake: 0, sk: new Set(),
   };
+  G.terrain.start();
   game.refreshSkills();
   G.paused = false;
 };
@@ -109,7 +110,7 @@ function spawnFormation(w, n) {
 function spawnBoss() {
   const b = D.BOSSES[(R.stage - 1) % D.BOSSES.length];
   const img = A.boss(b.id);
-  const hp = Math.ceil(b.hp * D.TOUGH_MUL * hpMul());
+  const hp = Math.ceil(b.hp * D.TOUGH_MUL * hpMul()) * D.BOSS_HP_MUL;
   R.boss = { d: b, img, w: img.width * BOSS_SC, h: img.height * BOSS_SC, x: W / 2, y: -70, hp, max: hp, age: 0, shot: 1.5, a: 0, hit: 0, mode: 0 };
   R.phase = 'boss';
 }
