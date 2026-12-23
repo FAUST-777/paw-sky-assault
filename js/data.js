@@ -73,6 +73,22 @@ D.PARTS = {
     { id: 't10', crit: 50, price: 1800000, n: '星辰尾翼', dodge: 50, need: 20 },
   ],
 };
+// 免費機型外觀，沿用四個部位，可與能力裝備分開搭配。
+D.PART_MODELS = [
+  { id: 'a10a', n: 'A-10A 雷霆二式' },
+  { id: 'sr71', n: 'SR-71 黑鳥' },
+  { id: 'f14', n: 'F-14 熊貓式' },
+  { id: 'spitfire', n: 'Spitfire 噴火式' },
+  { id: 'p38', n: 'P-38 閃電' },
+  { id: 'f4u', n: 'F4U 海盜式' },
+  { id: 'me262', n: 'Me 262 燕式' },
+  { id: 'f86', n: 'F-86 軍刀' },
+  { id: 'mirage3', n: '幻象 III' },
+  { id: 'b2', n: 'B-2 幽靈' },
+];
+D.LOOK_PARTS = Object.fromEntries(D.PART_TYPES.map(type => [type.k, D.PART_MODELS.map(model => ({
+  id: `${model.id}-${type.k}`, model: model.id, n: `${model.n} ${type.n}`,
+}))]));
 // 第 4 輪：部件加上副能力（機頭 critDmg 暴傷%、翅膀 atk 攻速%、尾翼 crit 暴率%）與 price 商店售價（台幣），need 關卡到了才能買
 D.CRIT_MAX = 60;
 D.DEFAULT_LOADOUT = { nose: 'n1', body: 'b1', wing: 'w1', tail: 't1', skills: ['A1', 'B1', 'C1'] };

@@ -93,6 +93,7 @@ function skillbar() {
 const partUnlocked = p => S.allParts || S.cleared >= p.need;
 const partOwned = p => !p.price || S.allParts || S.owned.includes(p.id);
 let prepTab = 'build';
+let lookModel = '';
 function statPanel(st) {
   const R = G.game.R, pw = R && $('#title').hidden ? R.power : G.game.powerFloor();
   const cells = [['💥', '傷害', st.dmg], ['⚡', '攻速', G.game.fireRate(st, pw).toFixed(1) + '/s'], ['🎯', '暴率', st.crit + '%'], ['💢', '暴傷', st.critDmg + '%'],
@@ -114,14 +115,9 @@ function prepModal() {
       const own = partOwned(p), ok = partUnlocked(p), armed = armBuy === p.id, poor = !own && ok && S.money < p.price;
       const label = own ? partVal(pt.k, p) : !ok ? '🔒 ' + t('通過第 {n} 關', { n: p.need }) : armed ? '❓ ' + t('再點一次購買') : '🛒 ' + money(p.price);
       return `<button class="part${lo[pt.k] === p.id ? ' on' : ''}${own ? '' : ok ? ' buy' : ''}${armed ? ' armed' : ''}${poor ? ' poor' : ''}" data-part="${pt.k}" data-pid="${p.id}"${own || ok ? '' : ' disabled'} title="${esc(partVal(pt.k, p))}"><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}</span><em>${label}</em>${own ? '' : ok ? `<small>${partVal(pt.k, p)}</small>` : ''}</button>`; }).join('')}</div></div>`).join('')}`;
-  const lookTab = `<p class="muted small">${t('外觀只改飛機長相，不影響能力值（能力值看「組裝」裝備的部件）。買過的部件都可以拿來當外觀。')}</p>
-    <div class="wrow"><button data-lookreset>↺ ${t('全部跟裝備一樣')}</button></div>
-    ${D.PART_TYPES.map(pt => `<div class="sgroup"><div class="slabel">${pt.i} ${t(pt.n)}${t('外觀')} <span class="muted small">（${t('裝備中：{p}', { p: t(D.PARTS[pt.k].find(q => q.id === lo[pt.k]).n) })}）</span></div><div class="parts">
-      <button class="part${!S.look[pt.k] ? ' on' : ''}" data-look="${pt.k}" data-pid=""><canvas data-pv="${pt.k}:${lo[pt.k]}"></canvas><span>${t('跟裝備一樣')}</span><em>${t('預設')}</em></button>
-      ${D.PARTS[pt.k].filter(partOwned).map(p => `<button class="part${S.look[pt.k] === p.id ? ' on' : ''}" data-look="${pt.k}" data-pid="${p.id}"><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}</span><em>🎨</em></button>`).join('')}</div></div>`).join('')}`;
   modal(`<h2>🔧 ${t('整備')}</h2>
     <div class="prev"><canvas id="prepCv"></canvas>${D.PART_TYPES.some(pt => look[pt.k] !== lo[pt.k]) ? `<span class="muted small">🎨 ${t('外觀與裝備不同')}</span>` : ''}</div>
-    ${statPanel(st)}${tabs}${prepTab === 'look' ? lookTab : prepTab === 'skill' ? skillTab() : build}
+    ${statPanel(st)}${tabs}${prepTab === 'look' ? looksTab(lo) : prepTab === 'skill' ? skillTab() : build}
     <div class="brow"><button class="primary" data-prepdone>✔ ${t('完成')}</button></div>`);
   $('#modalBody').scrollTop = keep;
   const preview = $('#prepCv'), plane = G.A.plane(look);
@@ -129,6 +125,26 @@ function prepModal() {
   preview.getContext('2d').drawImage(plane, 0, 0);
   document.querySelectorAll('[data-pv]').forEach(c => { const [k, id] = c.dataset.pv.split(':'), img = G.A.part(k, id); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); });
   hintTick(true);
+}
+
+function looksTab(lo) {
+  const options = [{ id: '', n: '全部機型' }, { id: 'gear', n: '裝備外觀' }, ...D.PART_MODELS];
+  const model = D.PART_MODELS.find(m => m.id === lookModel);
+  return `<p class="muted small">${t('機型外觀可免費套用，飛機能力由組裝的裝備決定。')}</p>
+    <label class="modelpicker" for="lookModel">${t('機型')}
+      <select id="lookModel">${options.map(({ id, n }) => `<option value="${id}"${id === lookModel ? ' selected' : ''}>${t(n)}</option>`).join('')}</select>
+    </label>
+    <div class="wrow">${model ? `<button class="primary" data-lookset="${model.id}">${t('套用整組外觀')}</button>` : ''}<button data-lookreset>↺ ${t('全部跟裝備一樣')}</button></div>
+    ${D.PART_TYPES.map(({ k, i, n }) => {
+      const gear = D.PARTS[k], equipped = gear.find(p => p.id === lo[k]) || gear[0];
+      const modelParts = D.LOOK_PARTS[k];
+      const choices = model ? modelParts.filter(p => p.model === model.id)
+        : [...gear.filter(partOwned), ...(lookModel === 'gear' ? [] : modelParts)];
+      return `<div class="sgroup"><div class="slabel">${i} ${t(n)}${t('外觀')} <span class="muted small">（${t('裝備中：{p}', { p: t(equipped.n) })}）</span></div><div class="parts">
+        <button class="part${!S.look[k] ? ' on' : ''}" data-look="${k}" data-pid=""><canvas data-pv="${k}:${equipped.id}"></canvas><span>${t('跟裝備一樣')}</span><em>${t('預設')}</em></button>
+        ${choices.map(p => `<button class="part${S.look[k] === p.id ? ' on' : ''}" data-look="${k}" data-pid="${p.id}"><canvas data-pv="${k}:${p.id}"></canvas><span>${t(p.n)}</span></button>`).join('')}
+      </div></div>`;
+    }).join('')}`;
 }
 // 第 5 輪：技能分頁（三條體系，每個 NT$7 解鎖，免費重置退回台幣）
 function skillTab() {
@@ -250,6 +266,13 @@ document.addEventListener('click', e => {
   if (cdTimer && e.target.closest('#modal button, #skillbar button, #topbar button')) stopCountdown();
   if (q('[data-start]')) return S.name && S.maxStage > 1 ? stageModal() : startGame(1);
   const sg = q('[data-stage]'); if (sg) return startGame(+sg.dataset.stage);
+  const set = q('[data-lookset]');
+  if (set) {
+    const model = D.PART_MODELS.find(m => m.id === set.dataset.lookset);
+    if (!model) return;
+    S.look = Object.fromEntries(D.PART_TYPES.map(({ k }) => [k, D.LOOK_PARTS[k].find(p => p.model === model.id).id]));
+    save(); return prepModal();
+  }
   const lk = q('[data-look]'); if (lk) { if (lk.dataset.pid) S.look[lk.dataset.look] = lk.dataset.pid; else delete S.look[lk.dataset.look]; save(); return prepModal(); }
   if (q('[data-lookreset]')) { S.look = {}; save(); return prepModal(); }
   if (q('[data-namesave]')) return saveName();
@@ -289,7 +312,16 @@ document.addEventListener('click', e => {
     localStorage.removeItem(D.SAVE_KEY); location.reload(); return;
   }
 });
-document.addEventListener('change', e => { const sl = e.target.closest('[data-slot]'); if (sl) { S.loadout.skills[+sl.dataset.slot] = sl.value; save(); skillbar(); } });
+document.addEventListener('change', e => {
+  if (e.target.id === 'lookModel') {
+    lookModel = e.target.value;
+    prepModal();
+    $('#lookModel').focus({ preventScroll: true });
+    return;
+  }
+  const sl = e.target.closest('[data-slot]');
+  if (sl) { S.loadout.skills[+sl.dataset.slot] = sl.value; save(); skillbar(); }
+});
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && $('#nameIn') && !$('#modal').hidden) saveName(); });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && !ui.modalLock) closeModal(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); if (document.hidden && G.game.R && $('#title').hidden && $('#modal').hidden) ui.togglePause(); });

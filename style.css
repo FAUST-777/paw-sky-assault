@@ -32,13 +32,15 @@ button.danger{background:#ff3b3b;color:#fff}
 .pstats div{background:#12002b;border:2px solid #00e5ff;padding:6px 2px;font-size:12px}.pstats b{display:block;font-size:16px;color:#ffe600}
 .prev{display:flex;justify-content:center;padding:8px;background:repeating-linear-gradient(45deg,#2a0066 0 8px,#22005a 8px 16px);border:3px solid #12002b}
 #prepCv{width:136px;height:120px;image-rendering:pixelated}
-.parts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .part{display:flex;flex-direction:column;align-items:center;gap:3px;padding:5px 2px;font-size:11px;box-shadow:2px 2px 0 #12002b;background:#2a0066;color:#fff;border:3px solid #4b2d8f}
+.part span,.part em{max-width:100%;overflow-wrap:anywhere}
 .part.on{border-color:#ffe600;background:#4a1a99}.part:disabled{opacity:.45;cursor:not-allowed}
 .part canvas{width:44px;height:30px;image-rendering:pixelated;object-fit:contain}
 .part em{font-style:normal;color:#7dff4f}
 .slots{display:flex;flex-direction:column;gap:6px}.slots label{display:flex;gap:8px;align-items:center}
-.slots select{flex:1;background:#12002b;color:#fff;border:3px solid #00e5ff;padding:6px;font:inherit}
+.slots select,.modelpicker select{flex:1;min-width:0;background:#12002b;color:#fff;border:3px solid #00e5ff;padding:6px;font:inherit}
+.modelpicker{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px}
 .energy{display:flex;flex-direction:column;justify-content:center;width:70px;font-size:10px;color:#00e5ff;gap:4px}
 .energy .bar{height:10px;border:2px solid #00e5ff;background:#12002b}.energy .bar i{display:block;height:100%;background:#00e5ff;width:0}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:14px}

@@ -497,13 +497,13 @@ function draw() {
 
   R.drops.forEach(d => { const img = d.k === 'power' ? PBOX : HEART, bob = Math.sin(performance.now() / 150) * 1.5; x.drawImage(img, Math.round(d.x - img.width), Math.round(d.y - img.height + bob), img.width * 2, img.height * 2); });
   R.enemies.forEach(e => {
-    const img = e.hit > 0 ? A.flash(e.img, 'f_' + e.id) : e.img, ex = Math.round(e.x - e.w / 2), ey = Math.round(e.y - e.h / 2);
+    const img = e.hit > 0 ? A.flash(e.img) : e.img, ex = Math.round(e.x - e.w / 2), ey = Math.round(e.y - e.h / 2);
     if (e.d.kind === 'px' && (e.dive ? e.vx < 0 : e.flip)) { x.save(); x.translate(ex + e.w, ey); x.scale(-1, 1); x.drawImage(img, 0, 0, e.w, e.h); x.restore(); }   // 大世界小怪原圖面向右，往左走就翻面
     else x.drawImage(img, ex, ey, e.w, e.h);
   });
   const bs = R.boss;
   if (bs && bs.hp > 0) {
-    const img = bs.hit > 0 ? A.flash(bs.img, 'fb_' + bs.d.id) : bs.img;
+    const img = bs.hit > 0 ? A.flash(bs.img) : bs.img;
     x.drawImage(img, Math.round(bs.x - bs.w / 2), Math.round(bs.y - bs.h / 2), bs.w, bs.h);
     x.fillStyle = '#12002b'; x.fillRect(10, 24, W - 20, 10);
     x.fillStyle = '#ff3b3b'; x.fillRect(12, 26, (W - 24) * bs.hp / bs.max, 6);
@@ -521,7 +521,7 @@ function draw() {
   // 無人機
   R.drones.forEach(d => {
     const dx = Math.round(d.x), dy = Math.round(d.y);
-    if (d.slot === 'F') x.drawImage(A.flash(plane, 'fpl_' + Object.values(game.look()).join()), dx - 11, dy - 10, 22, 20);
+    if (d.slot === 'F') x.drawImage(A.flash(plane), dx - 11, dy - 10, 22, 20);
     x.drawImage(plane, dx - 8, dy - 7, 17, 15);
     for (let i = 0; i < d.max; i++) { x.fillStyle = i < d.hp ? '#00e5ff' : '#12002b'; x.fillRect(dx - d.max + i * 2, dy + 9, 1, 2); }
   });
