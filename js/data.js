@@ -15,10 +15,10 @@ D.DODGE_MIN = 1; D.DODGE_MAX = 50;   // 閃避率上下限（%）
 // 第 3 輪：飛機部件。nose 機頭＝子彈傷害、body 機身＝愛心數、wing 翅膀＝速度、tail 尾翼＝閃避率
 //   need＝要先通過第幾關才解鎖（0＝一開始就有）；art.js 依部件 id 選擇像素圖
 D.PART_TYPES = [
-  { k: 'nose', n: '機頭', stat: '子彈傷害、暴傷', i: '💥' },
+  { k: 'nose', n: '機頭', stat: '速度、閃避', i: '💥' },
   { k: 'body', n: '機身', stat: '最大HP（愛心）', i: '❤' },
-  { k: 'wing', n: '翅膀', stat: '速度、攻速', i: '💨' },
-  { k: 'tail', n: '尾翼', stat: '閃避、暴率', i: '🌀' },
+  { k: 'wing', n: '翅膀', stat: '速度', i: '💨' },
+  { k: 'tail', n: '尾翼', stat: '閃避', i: '🌀' },
 ];
 D.PARTS = {
   nose: [
@@ -102,6 +102,20 @@ for (const type of D.PART_TYPES) {
   }
   parts.sort((a, b) => a.need - b.need);
 }
+// 第 12 輪：部件只影響速度／愛心／閃避，傷害、攻速、暴率、暴傷固定基礎值（D.BASE_STATS）。
+//   只有第 1～5 組有差別，第 6 組以後（含機型外觀部件）數值都等於第 5 組的最高值，純外觀。
+D.BASE_STATS = { dmg: 10, atk: 100, crit: 5, critDmg: 150 };
+D.PART_TIERS = {
+  nose: [{ speedUp: 0, dodgeUp: 0 }, { speedUp: 5, dodgeUp: 1 }, { speedUp: 10, dodgeUp: 2 }, { speedUp: 15, dodgeUp: 3 }, { speedUp: 20, dodgeUp: 5 }],
+  body: [{ hearts: 3 }, { hearts: 4 }, { hearts: 5 }, { hearts: 6 }, { hearts: 7 }],
+  wing: [{ speed: 120 }, { speed: 135 }, { speed: 150 }, { speed: 165 }, { speed: 180 }],
+  tail: [{ dodge: 1 }, { dodge: 5 }, { dodge: 10 }, { dodge: 15 }, { dodge: 20 }],
+};
+for (const type of D.PART_TYPES) for (const p of D.PARTS[type.k]) {
+  const tier = Math.min(5, parseInt(p.id.slice(1), 10)) - 1;
+  ['dmg', 'critDmg', 'atk', 'crit', 'speed', 'hearts', 'dodge'].forEach(k => delete p[k]);
+  Object.assign(p, D.PART_TIERS[type.k][tier], { tier: tier + 1 });
+}
 // 第 4 輪：部件加上副能力（機頭 critDmg 暴傷%、翅膀 atk 攻速%、尾翼 crit 暴率%）與 price 商店售價（台幣），need 關卡到了才能買
 D.CRIT_MAX = 60;
 D.DEFAULT_LOADOUT = { nose: 'n1', body: 'b1', wing: 'w1', tail: 't1', skills: ['A1', 'B1'] };
@@ -113,7 +127,8 @@ D.MONEY = 'NT$';
 D.POWER_SHOP = [0, 0, 6000, 20000, 50000, 120000];   // 索引＝保底等級，值＝升到這級的價格
 D.STAGE_LEN = 38;                 // 每關幾秒後出 Boss
 D.ELITE_HP_MUL = 10;
-D.TOUGH_MUL = 6;                   // 第 6 輪：Boss／精英血量 +500%（×6）
+D.TOUGH_MUL = 1.2;                 // 第 6 輪 ×6 → 第 12 輪降到 ×1.2（傷害不再隨部件成長）
+D.STAGE_HP_STEP = 0.12;            // 第 12 輪：每關敵人血量 +12%（原本 +35%）
 D.CLEAR_COUNTDOWN = 5;             // 第 6 輪：過關畫面倒數幾秒自動進下一關
 
 // 敵人：pal＝盔甲配色；kind＝cat/dog 造型；第 3 輪起一般小怪一發就死，elite 精英才看 hp（×ELITE_HP_MUL）
@@ -239,7 +254,7 @@ D.TREES = [
     { id: 'A1', n: '飛彈派對', active: true, desc: '無敵 2 秒／CD 20 秒：2 秒內發射 20 顆飛彈平均炸滿全場，每顆爆炸 1 顆子彈傷害並清除敵人子彈' },
     { id: 'A2', n: '自動飛彈倉', desc: '每 0.6 秒左右各發射 1 顆追蹤小飛彈（1 顆子彈傷害）' },
     { id: 'A3', n: '飛彈寄生', desc: '任何方式殺死敵人，敵人原地散開 8 顆追蹤飛彈' },
-    { id: 'A4', n: '莽撞飛彈', desc: '任何飛彈撞到敵人子彈都會把子彈消除' },
+    { id: 'A4', n: '莽撞飛彈', desc: '所有飛彈飛行速度 +33%' },
     { id: 'A5', n: '飛彈特價', desc: '每 1 秒左右各丟出 5 顆高速飛彈往正前方（1 顆子彈傷害）' },
     { id: 'A6', n: '懷孕飛彈', desc: '每 2 秒發出大飛彈，往前一小段後爆炸消除子彈，再 360 度噴出 10 顆追蹤飛彈（爆炸與小飛彈都是 1 顆子彈傷害）' },
     { id: 'A7', n: '跨年飛彈', desc: '所有飛彈命中時額外小範圍爆炸（1 顆子彈傷害）' },
@@ -276,6 +291,7 @@ D.SK = {
   autoGap: 0.6, autoDmg: 1, parasiteN: 8, parasiteDmg: 1,
   saleGap: 1, saleN: 5, saleDmg: 1, saleSpeed: 480,
   babyGap: 2, babyR: 30, babyDmg: 1, babyN: 10, babyKidDmg: 1, nyR: 14, nyDmg: 1,
+  recklessSpeed: 1.33,   // 第 12 輪：莽撞飛彈＝飛彈速度 +33%（不再消子彈）
   bounceMul: 0.3, slitMul: 0.1,   // 第 11 輪：紫光束每彈射一次 ×0.3、雙縫干涉的額外光束 ×0.1（至少 1 點傷害）
   auraT: 3, auraR: 36, auraDmg: 1, auraTick: 0.25,
   beamBounce: 2, entangleBounce: 1, tradeGap: 1, tradeSide: 200, tradeLeg: 90,   // 量化交易：側飛速度、側飛距離（之後 90 度轉上）

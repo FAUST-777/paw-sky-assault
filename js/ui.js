@@ -107,7 +107,7 @@ function statPanel(st) {
     ['❤', '最大HP', st.hearts], ['💨', '速度', st.speed], ['🌀', '閃避', st.dodge + '%'], ['🔫', 'Power', 'LV ' + (pw >= D.POWER_MAX ? 'MAX' : pw)]];
   return `<div class="pstats">${cells.map(([i, n, v]) => `<div>${i}${t(n)}<b>${v}</b></div>`).join('')}</div>`;
 }
-const partVal = (k, p) => k === 'nose' ? `${p.dmg}・${t('暴傷')}${p.critDmg}%` : k === 'body' ? '❤×' + p.hearts : k === 'wing' ? `${p.speed}・${t('攻速')}${p.atk}%` : `${p.dodge}%・${t('暴率')}${p.crit}%`;
+const partVal = (k, p) => (k === 'nose' ? `${t('速度')}+${p.speedUp}・${t('閃避')}+${p.dodgeUp}%` : k === 'body' ? '❤×' + p.hearts : k === 'wing' ? `${t('速度')} ${p.speed}` : `${t('閃避')} ${p.dodge}%`) + (p.tier >= 5 ? ' MAX' : '');   // 第 12 輪：只看速度／愛心／閃避，第 5 組起都是最高值
 // 第 8 輪：商店併進組裝（點沒買的部件＝購買，要點兩次確認）；外觀分頁可以裝備 A、外觀用 B
 let armBuy = '';
 function prepModal() {

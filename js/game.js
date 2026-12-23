@@ -19,11 +19,14 @@ const game = G.game = { get R() { return R; } };
 
 // 第 3 輪：由部件算能力值；第 4 輪加攻速 atk%、暴率 crit%、暴傷 critDmg%
 const partOf = (type, id) => D.PARTS[type].find(q => q.id === id) || D.PARTS[type][0];
-game.stats = lo => ({
-  dmg: partOf('nose', lo.nose).dmg, critDmg: partOf('nose', lo.nose).critDmg, hearts: partOf('body', lo.body).hearts,
-  speed: partOf('wing', lo.wing).speed, atk: partOf('wing', lo.wing).atk,
-  dodge: Math.max(D.DODGE_MIN, Math.min(D.DODGE_MAX, partOf('tail', lo.tail).dodge)), crit: Math.min(D.CRIT_MAX, partOf('tail', lo.tail).crit),
-});
+// 第 12 輪：傷害／攻速／暴率／暴傷固定基礎值；機頭＝速度＋閃避、機身＝愛心、翅膀＝速度、尾翼＝閃避
+game.stats = lo => {
+  const n = partOf('nose', lo.nose);
+  return Object.assign({}, D.BASE_STATS, {
+    hearts: partOf('body', lo.body).hearts, speed: partOf('wing', lo.wing).speed + n.speedUp,
+    dodge: Math.max(D.DODGE_MIN, Math.min(D.DODGE_MAX, partOf('tail', lo.tail).dodge + n.dodgeUp)),
+  });
+};
 game.fireRate = (st, power) => st.atk / 100 / D.PLAYER.fire / (power >= D.POWER_MAX ? 0.8 : 1);   // 每秒發射次數
 const powerFloor = () => Math.max(1, Math.min(D.POWER_MAX, (G.S && G.S.powerLv) || 1));
 game.powerFloor = powerFloor;
@@ -67,7 +70,7 @@ game.start = (stage = 1, keep) => {
   G.paused = false;
 };
 game.nextStage = () => { const k = { score: R.score, hp: Math.min(R.maxHp, R.hp + 1), power: R.power, drones: R.drones.map(d => ({ slot: d.slot, hp: d.hp, max: d.max })) }; game.start(R.stage + 1, k); };
-const hpMul = () => 1 + (R.stage - 1) * 0.35;
+const hpMul = () => 1 + (R.stage - 1) * D.STAGE_HP_STEP;
 
 // ---------------- 產生敵人 ----------------
 let batchDy = 0, batchDelay = 0;   // 第 8 輪：同一波重複幾批時的位移
@@ -181,6 +184,7 @@ function bounced(b) {
 }
 function addMissile(mx, my, ang, sp, units, o) {
   if (R.missiles.length >= SK.missileCap) return;
+  if (has('A4')) sp *= SK.recklessSpeed;   // 第 12 輪：莽撞飛彈＝所有飛彈 +33% 速度
   R.missiles.push(Object.assign({ x: mx, y: my, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, sp, units, life: 3, age: 0, homing: false }, o || {}));
 }
 // 第 4 輪：敵方子彈統一 D.EBULLET 顏色
@@ -311,7 +315,7 @@ function stepSkills(dt) {
   // 無人機跟隨
   R.drones.forEach(d => { const [tx, ty] = dronePos(d, p); d.x += (tx - d.x) * Math.min(1, dt * 12); d.y += (ty - d.y) * Math.min(1, dt * 12); });
   // 飛彈
-  const reckless = has('A4'), ny = has('A7');
+  const ny = has('A7');
   // 第 11 輪：filter 途中新生的飛彈（懷孕飛彈的小飛彈、寄生飛彈）先放進新陣列，最後再接回去（以前會被 filter 的結果蓋掉）
   const oldM = R.missiles; R.missiles = [];
   const keepM = oldM.filter(m => {
@@ -321,7 +325,6 @@ function stepSkills(dt) {
       if (tg) { const cur = Math.atan2(m.vy, m.vx); let d = Math.atan2(tg.y - m.y, tg.x - m.x) - cur; d = Math.atan2(Math.sin(d), Math.cos(d)); const na = cur + Math.max(-7 * dt, Math.min(7 * dt, d)); m.vx = Math.cos(na) * m.sp; m.vy = Math.sin(na) * m.sp; }
     }
     m.x += m.vx * dt; m.y += m.vy * dt;
-    if (reckless) for (const b of R.ebullets) if (!b.dead && Math.abs(b.x - m.x) < 6 && Math.abs(b.y - m.y) < 6) b.dead = 1;
     if (m.dest) {
       if (Math.hypot(m.dest.x - m.x, m.dest.y - m.y) < 8 || m.life <= 0) { m.arrive(m); if (ny) explode(m.x, m.y, SK.nyR, SK.nyDmg, false); return false; }
       return true;

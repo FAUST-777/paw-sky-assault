@@ -1,6 +1,8 @@
 // English（key＝繁中原文；新增字串後跑 node tools/i18n.js --missing 看還缺哪些）
 window.G = window.G || {}; G.I18N = G.I18N || {};
 G.I18N.en = {
+"速度、閃避": "speed, dodge",
+"所有飛彈飛行速度 +33%": "All missiles fly 33% faster",
 "3D列印": "3D Printing",
 "A-10A 雷霆二式": "A-10A Thunderbolt II",
 "A-10A 雷霆二式 尾翼": "A-10A Thunderbolt II Tail",
