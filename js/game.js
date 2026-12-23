@@ -36,7 +36,14 @@ game.applyLoadout = () => { if (!R) return; R.st = game.stats(loadout()); R.maxH
 
 // 第 5 輪：技能（已解鎖節點 S.skillNodes）
 const has = id => !!(R && R.sk.has(id));
-game.refreshSkills = () => { if (R) R.sk = new Set((G.S && G.S.skillNodes) || []); };
+// 第 11 輪：只有開啟的體系（G.S.treeOn，最多 2 個）技能才生效
+game.treeOn = k => !G.S || !G.S.treeOn || G.S.treeOn.includes(k);
+game.refreshSkills = () => {
+  if (!R) return;
+  R.sk = new Set(((G.S && G.S.skillNodes) || []).filter(id => game.treeOn(id[0])));
+  if (!game.treeOn('C')) R.drones = [];
+  if (!R.sk.has('C1')) R.decoy = null;
+};
 const gangN = () => has('C6') ? R.drones.length : 0;
 const effSpeed = () => R.st.speed * (1 + 0.1 * gangN());
 const effCrit = () => R.st.crit + 5 * gangN();
@@ -47,7 +54,7 @@ game.eff = () => R ? { speed: effSpeed(), crit: effCrit(), dodge: effDodge(), dr
 game.start = (stage = 1, keep) => {
   const st = game.stats(loadout());
   R = {
-    stage, st, maxHp: st.hearts, score: keep ? keep.score : 0, hp: keep ? Math.min(st.hearts, keep.hp) : st.hearts, power: Math.max(powerFloor(), keep ? keep.power : 1), energy: keep ? keep.energy : 0,
+    stage, st, maxHp: st.hearts, score: keep ? keep.score : 0, hp: keep ? Math.min(st.hearts, keep.hp) : st.hearts, power: Math.max(powerFloor(), keep ? keep.power : 1),
     pl: { x: W / 2, y: H - 50, inv: 1, fire: 0, shield: 0 },
     bullets: [], ebullets: [], enemies: [], drops: [], fx: [], texts: [], missiles: [], blasts: [],
     drones: keep && keep.drones ? keep.drones.map(d => Object.assign({}, d, { x: W / 2, y: H - 50 })) : [],
@@ -59,7 +66,7 @@ game.start = (stage = 1, keep) => {
   game.refreshSkills();
   G.paused = false;
 };
-game.nextStage = () => { const k = { score: R.score, hp: Math.min(R.maxHp, R.hp + 1), power: R.power, energy: R.energy, drones: R.drones.map(d => ({ slot: d.slot, hp: d.hp, max: d.max })) }; game.start(R.stage + 1, k); };
+game.nextStage = () => { const k = { score: R.score, hp: Math.min(R.maxHp, R.hp + 1), power: R.power, drones: R.drones.map(d => ({ slot: d.slot, hp: d.hp, max: d.max })) }; game.start(R.stage + 1, k); };
 const hpMul = () => 1 + (R.stage - 1) * 0.35;
 
 // ---------------- 產生敵人 ----------------
@@ -164,12 +171,13 @@ function firePlayer() {
 const maxBounce = () => (has('B2') ? SK.beamBounce : 0) + (has('B3') ? SK.entangleBounce : 0);
 function addBeam(bx, by, ang, o) {
   if (R.bullets.length >= SK.beamCap) return;
-  R.bullets.push(Object.assign({ beam: 1, x: bx, y: by, vx: Math.cos(ang) * SK.beamSpeed, vy: Math.sin(ang) * SK.beamSpeed, b: maxBounce(), n: 0, last: null, life: 4 }, o || {}));
+  R.bullets.push(Object.assign({ beam: 1, x: bx, y: by, vx: Math.cos(ang) * SK.beamSpeed, vy: Math.sin(ang) * SK.beamSpeed, b: maxBounce(), n: 0, mul: 1, last: null, life: 4 }, o || {}));
 }
 // 反射一次：次數 -1、傷害 +1（量子糾纏），雙縫干涉多射一道反方向
+// 第 11 輪：每多彈射一次傷害 -70%（×SK.bounceMul），雙縫干涉多出來的光束再 -90%（×SK.slitMul）
 function bounced(b) {
-  b.b--; b.n++;
-  if (has('B4')) addBeam(b.x, b.y, Math.atan2(-b.vy, -b.vx), { b: b.b, n: b.n, last: b.last });
+  b.b--; b.n++; b.mul *= SK.bounceMul;
+  if (has('B4')) addBeam(b.x, b.y, Math.atan2(-b.vy, -b.vx), { b: b.b, n: b.n, mul: b.mul * SK.slitMul, last: b.last });
 }
 function addMissile(mx, my, ang, sp, units, o) {
   if (R.missiles.length >= SK.missileCap) return;
@@ -184,7 +192,7 @@ const aim = (sx, sy) => { const tg = R.decoy || R.pl; return Math.atan2(tg.y - s
 const keys = {};
 addEventListener('keydown', e => {
   keys[e.key.toLowerCase()] = true;
-  if (['1', '2', '3'].includes(e.key) && R && R.phase !== 'over' && !G.paused) game.useSkill(+e.key - 1);
+  if (e.key >= '1' && e.key <= String(D.SKILL_SLOTS) && R && R.phase !== 'over' && !G.paused) game.useSkill(+e.key - 1);
   if ((e.key === 'Escape' || e.key.toLowerCase() === 'p') && G.ui) G.ui.togglePause();
   if (e.key.startsWith('Arrow') || e.key === ' ') e.preventDefault();
 });
@@ -205,7 +213,7 @@ cv.addEventListener('pointerup', endDrag); cv.addEventListener('pointercancel', 
 // ---------------- 主動技能 ----------------
 const shield = s => { R.pl.shield = Math.max(R.pl.shield, s); };
 G.SKILL_FX = {
-  A1: R => { shield(SK.partyInv); R.party = { k: 0, next: 0 }; R.ebullets.length = 0; },
+  A1: R => { shield(SK.partyInv); R.party = { k: 0, next: 0, order: Array.from({ length: SK.partyN }, (_, i) => i).sort(() => Math.random() - 0.5) }; R.ebullets.length = 0; },
   B1: R => { shield(SK.auraT); R.aura = SK.auraT; R.auraT = 0; },
   C1: R => { shield(SK.decoyInv); R.decoy = { x: R.pl.x, y: R.pl.y - 10, ty: Math.max(70, R.pl.y - 120), hp: SK.decoyHp, t: 0 }; },
 };
@@ -235,7 +243,7 @@ function hurtPlayer() {
   if (R.hp <= 0) { R.phase = 'over'; R.phaseT = 0; boom(p.x, p.y, '#ff3b3b', 40); }
 }
 function killEnemy(e) {
-  earn(e.d.score * R.stage); R.kills++; R.energy = Math.min(D.ENERGY_MAX, R.energy + 4);
+  earn(e.d.score * R.stage); R.kills++;
   boom(e.x, e.y, e.d.pal.m, e.d.big ? 30 : 14); popText(e.x, e.y - 8, '+$' + e.d.score * R.stage, '#ffe600');
   const r = Math.random();
   if (r < D.DROP.heart) R.drops.push({ x: e.x, y: e.y, k: 'heart' });
@@ -278,7 +286,8 @@ function stepSkills(dt) {
   if (R.party) {
     R.party.next -= dt;
     if (R.party.next <= 0 && R.party.k < SK.partyN) {
-      const k = R.party.k++, tx = W * (0.25 + 0.5 * (k % 2)) + (Math.random() - 0.5) * 30, ty = H * (0.1 + 0.17 * Math.floor(k / 2)) + (Math.random() - 0.5) * 20;
+      const k = R.party.k++, c = R.party.order[k] % 4, r = Math.floor(R.party.order[k] / 4);   // 第 11 輪：20 顆隨機順序炸滿 4×5 格
+      const tx = W * (0.125 + 0.25 * c) + (Math.random() - 0.5) * 16, ty = H * (0.08 + 0.17 * r) + (Math.random() - 0.5) * 14;
       R.party.next = SK.partyGap;
       addMissile(p.x, p.y - 10, Math.atan2(ty - p.y, tx - p.x), 360, 0, { big: 1, dest: { x: tx, y: ty }, life: 1.5, force: 1, arrive: m => explode(m.x, m.y, SK.partyR, SK.partyDmg, true) });
     }
@@ -303,7 +312,9 @@ function stepSkills(dt) {
   R.drones.forEach(d => { const [tx, ty] = dronePos(d, p); d.x += (tx - d.x) * Math.min(1, dt * 12); d.y += (ty - d.y) * Math.min(1, dt * 12); });
   // 飛彈
   const reckless = has('A4'), ny = has('A7');
-  R.missiles = R.missiles.filter(m => {
+  // 第 11 輪：filter 途中新生的飛彈（懷孕飛彈的小飛彈、寄生飛彈）先放進新陣列，最後再接回去（以前會被 filter 的結果蓋掉）
+  const oldM = R.missiles; R.missiles = [];
+  const keepM = oldM.filter(m => {
     m.life -= dt; m.age += dt;
     if (m.homing && m.age > 0.12) {
       const tg = nearest(m.x, m.y);
@@ -319,6 +330,7 @@ function stepSkills(dt) {
     if (bossOn() && hitBox(m, R.boss.x, R.boss.y, R.boss.w * 0.75, R.boss.h * 0.75)) { hurtBoss(roll(m.units), m.x, m.y); if (ny) explode(m.x, m.y, SK.nyR, SK.nyDmg, false); return false; }
     return m.life > 0 && m.y > -30 && m.y < H + 30 && m.x > -30 && m.x < W + 30;
   });
+  R.missiles = keepM.concat(R.missiles).slice(0, SK.missileCap);
   R.blasts = R.blasts.filter(b => (b.life -= dt) > 0);
   R.flash = Math.max(0, R.flash - dt);
 }
@@ -353,7 +365,8 @@ game.step = dt => {
 
   // 玩家子彈／紫光束移動（量子糾纏：碰邊反彈；量化交易：飛一段後轉上）
   const edge = has('B3');
-  R.bullets = R.bullets.filter(b => {
+  const oldB = R.bullets; R.bullets = [];   // 第 11 輪：碰邊時雙縫干涉新生的光束不要被 filter 吃掉
+  const keepB = oldB.filter(b => {
     b.x += b.vx * dt; b.y += b.vy * dt;
     if (!b.beam) return b.y > -10 && b.x > -10 && b.x < W + 10;
     b.life -= dt;
@@ -368,6 +381,7 @@ game.step = dt => {
     }
     return b.life > 0 && b.y > -10 && b.y < H + 10 && b.x > -10 && b.x < W + 10;
   });
+  R.bullets = keepB.concat(R.bullets.slice(0, Math.max(0, SK.beamCap - keepB.length)));
 
   // 敵人
   R.enemies.forEach(e => {
@@ -390,7 +404,7 @@ game.step = dt => {
     for (const e of R.enemies) { if (e.dead || e === b.last || !hitBox(b, e.x, e.y, e.w * 0.85, e.h * 0.85)) continue; tg = e; break; }
     if (!tg && bossOn() && R.boss !== b.last && hitBox(b, R.boss.x, R.boss.y, R.boss.w * 0.8, R.boss.h * 0.8)) tg = R.boss;
     if (!tg) return;
-    const units = b.beam ? 1 + (has('B5') ? 1 : 0) + (has('B3') ? b.n : 0) : 1, h = roll(units, b.beam);
+    const units = b.beam ? (1 + (has('B5') ? 1 : 0)) * b.mul : 1, h = roll(units, b.beam);
     if (tg === R.boss) { hurtBoss(h, b.x, b.y); if (Math.random() < 0.3) boom(b.x, b.y, '#fff', 2); }
     else hurtEnemy(tg, h);
     if (b.beam && b.b > 0) {
@@ -455,7 +469,7 @@ game.step = dt => {
 };
 function bossDown() {
   const bs = R.boss;
-  earn(1000 * R.stage); R.energy = D.ENERGY_MAX; R.ebullets.length = 0; R.shake = 0.6;
+  earn(1000 * R.stage); R.ebullets.length = 0; R.shake = 0.6;
   for (let i = 0; i < 6; i++) boom(bs.x + (Math.random() - 0.5) * bs.w, bs.y + (Math.random() - 0.5) * bs.h, '#ff7a00', 20);
   popText(bs.x, bs.y, '+$' + 1000 * R.stage, '#ffe600');
   R.enemies.forEach(e => { e.dead = 1; boom(e.x, e.y, e.d.pal.m, 8); }); R.enemies.length = 0;

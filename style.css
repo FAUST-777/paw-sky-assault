@@ -41,8 +41,6 @@ button.danger{background:#ff3b3b;color:#fff}
 .slots{display:flex;flex-direction:column;gap:6px}.slots label{display:flex;gap:8px;align-items:center}
 .slots select,.modelpicker select{flex:1;min-width:0;background:#12002b;color:#fff;border:3px solid #00e5ff;padding:6px;font:inherit}
 .modelpicker{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:13px}
-.energy{display:flex;flex-direction:column;justify-content:center;width:70px;font-size:10px;color:#00e5ff;gap:4px}
-.energy .bar{height:10px;border:2px solid #00e5ff;background:#12002b}.energy .bar i{display:block;height:100%;background:#00e5ff;width:0}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:50;padding:14px}
 #modal[hidden]{display:none}
 #modalBody{background:#1b0040;border:4px solid #ffe600;box-shadow:8px 8px 0 #ff2e88;padding:18px;max-width:440px;width:100%;max-height:90vh;overflow:auto}
@@ -92,3 +90,14 @@ a.donate{display:inline-block;background:#ff2e88;color:#fff;border:3px solid #12
 @keyframes hintBlink{0%,100%{box-shadow:0 0 0 0 rgba(255,230,0,.0),3px 3px 0 #000;filter:none}50%{box-shadow:0 0 12px 4px #ffe600,3px 3px 0 #000;filter:brightness(1.5)}}
 .blink{animation:hintBlink .8s steps(2,jump-none) infinite;position:relative}
 .blink::after{content:'!';position:absolute;top:-6px;right:-6px;width:14px;height:14px;line-height:14px;border-radius:50%;background:#ff3b3b;color:#fff;font-size:10px;font-weight:bold;text-align:center}
+/* 第 11 輪：體系開關、整備預覽黏在上方 */
+.trhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sw{display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-size:11px;user-select:none}
+.sw input{position:absolute;opacity:0;width:0;height:0}
+.sw i{position:relative;width:38px;height:20px;background:#3a2a66;border:2px solid #12002b;box-shadow:2px 2px 0 #000;transition:background .15s}
+.sw i::after{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;background:#c9b8ff;transition:transform .15s}
+.sw input:checked + i{background:#7dff4f}.sw input:checked + i::after{transform:translateX(18px);background:#12002b}
+.sw input:focus-visible + i{outline:2px solid #ffe600;outline-offset:2px}
+.sw b{min-width:2.5em;color:#c9b8ff}.sw input:checked ~ b{color:#7dff4f}
+.tree.off .skrow{opacity:.45}
+.prev.stick{position:sticky;top:-18px;z-index:5;box-shadow:0 4px 0 #12002b}

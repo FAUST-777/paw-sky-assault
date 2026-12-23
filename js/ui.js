@@ -15,14 +15,19 @@ function load() { try { S = JSON.parse(localStorage.getItem(D.SAVE_KEY)) || {}; 
   S.money = S.money || 0; S.powerLv = S.powerLv || 1;
   // 第 5 輪：技能節點；舊的預留技能欄位 skill1~3 換成三個主動技能
   S.skillNodes = Array.isArray(S.skillNodes) ? S.skillNodes : [];
-  S.loadout.skills = S.loadout.skills.map((id, i) => /^skill\d$/.test(id) ? D.DEFAULT_LOADOUT.skills[i] : id);
+  S.loadout.skills = S.loadout.skills.map((id, i) => /^skill\d$/.test(id) ? D.DEFAULT_LOADOUT.skills[i] || '' : id);
+  // 第 11 輪：技能體系開關（最多 D.TREE_MAX 個）。舊存檔：先開學最多技能的兩個體系
+  if (!Array.isArray(S.treeOn)) S.treeOn = D.TREES.map((tr, i) => [tr.k, S.skillNodes.filter(id => id[0] === tr.k).length, -i]).sort((a, b) => b[1] - a[1] || b[2] - a[2]).slice(0, D.TREE_MAX).map(a => a[0]);
+  S.treeOn = S.treeOn.slice(0, D.TREE_MAX); fixSlots();
   // 第 8 輪：上次打到第幾關 S.lastStage、外觀 S.look（空＝跟裝備一樣）
   S.lastStage = S.lastStage || S.maxStage; S.look = S.look || {};
   if (!Array.isArray(S.owned)) {
     const addedModels = new Set(D.PART_MODELS.filter(model => model.statsFrom).map(model => model.id));
     S.owned = Object.values(D.PARTS).flat().filter(p => p.price && p.need <= S.cleared && !addedModels.has(p.model)).map(p => p.id);
   }
-  G.S = S; G.settings = S.settings; }
+  G.S = S; G.settings = S.settings; if (!G.LANGS.some(l => l.id === S.settings.lang)) S.settings.lang = G.detectLang(); }
+// 主動技能只能放開啟中的體系；被關掉的欄位清空
+function fixSlots() { S.loadout.skills = S.loadout.skills.map(id => id && S.treeOn.includes(id[0]) ? id : ''); }
 const save = () => { try { localStorage.setItem(D.SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式存不了就算了 */ } };
 ui.save = save;
 
@@ -80,13 +85,12 @@ ui.hudTick = () => {
   if (sc !== lastScore) { $('#scoreTxt').textContent = money(sc); lastScore = sc; hintTick(); }
   if (Date.now() - lastSave > 10000) { lastSave = Date.now(); save(); }
   if (st !== lastStage) { $('#stageTxt').textContent = 'STAGE ' + st; lastStage = st; }
-  // 技能冷卻／能量
-  const en = $('#energyBar'); if (en) en.style.width = (R ? R.energy / D.ENERGY_MAX * 100 : 0) + '%';
+  // 技能冷卻
   S.loadout.skills.forEach((sid, i) => { const d = skillDef(sid), c = document.getElementById('cd' + i); if (c) c.style.transform = `scaleY(${R && d && d.cd ? R.skillCd[i] / d.cd : 0})`; });
 };
 const skillDef = id => D.SKILLS.find(s => s.id === id);
 function skillbar() {
-  $('#skillbar').innerHTML = `<button class="skill prep" data-prep><span class="ic">🔧</span><span>${t('整備')}</span></button><div class="energy"><span>⚡ ${t('能量')}</span><div class="bar"><i id="energyBar"></i></div></div>` +
+  $('#skillbar').innerHTML = `<button class="skill prep" data-prep><span class="ic">🔧</span><span>${t('整備')}</span></button>` +
     S.loadout.skills.map((sid, i) => { const d = skillDef(sid), lk = d && !S.skillNodes.includes(d.id); return d ? `<button class="skill${lk ? ' locked' : ''}" data-skill="${i}"><span class="key">${i + 1}</span><span class="ic">${d.i}</span><span>${lk ? t('未解鎖') : t(d.n)}</span><i class="cd" id="cd${i}"></i></button>`
       : `<button class="skill locked" data-skill="${i}"><span class="key">${i + 1}</span><span class="ic">＋</span><span>${t('空欄位')}</span></button>`; }).join('');
   hintTick(true);
@@ -119,7 +123,7 @@ function prepModal() {
       const label = own ? partVal(pt.k, p) : !ok ? '🔒 ' + t('通過第 {n} 關', { n: p.need }) : armed ? '❓ ' + t('再點一次購買') : '🛒 ' + money(p.price);
       return `<button class="part${lo[pt.k] === p.id ? ' on' : ''}${own ? '' : ok ? ' buy' : ''}${armed ? ' armed' : ''}${poor ? ' poor' : ''}" data-part="${pt.k}" data-pid="${p.id}"${own || ok ? '' : ' disabled'} title="${esc(partVal(pt.k, p))}"><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}</span><em>${label}</em>${own ? '' : ok ? `<small>${partVal(pt.k, p)}</small>` : ''}</button>`; }).join('')}</div></div>`).join('')}`;
   modal(`<h2>🔧 ${t('整備')}</h2>
-    <div class="prev"><canvas id="prepCv"></canvas>${D.PART_TYPES.some(pt => look[pt.k] !== lo[pt.k]) ? `<span class="muted small">🎨 ${t('外觀與裝備不同')}</span>` : ''}</div>
+    <div class="prev${prepTab === 'skill' ? '' : ' stick'}"><canvas id="prepCv"></canvas>${D.PART_TYPES.some(pt => look[pt.k] !== lo[pt.k]) ? `<span class="muted small">🎨 ${t('外觀與裝備不同')}</span>` : ''}</div>
     ${statPanel(st)}${tabs}${prepTab === 'look' ? looksTab(lo) : prepTab === 'skill' ? skillTab() : build}
     <div class="brow"><button class="primary" data-prepdone>✔ ${t('完成')}</button></div>`);
   $('#modalBody').scrollTop = keep;
@@ -153,12 +157,23 @@ function looksTab(lo) {
 }
 // 第 5 輪：技能分頁（三條體系，每個 NT$7 解鎖，免費重置退回台幣）
 function skillTab() {
-  const n = S.skillNodes.length;
-  return `<p class="muted small">${t('每個技能 {c} 解鎖，可以隨時免費重置（台幣全部退回）。第一個是主動技能，要放進下面的欄位，按 1／2／3 或底部按鈕施放；其他是被動，解鎖就生效。', { c: money(D.SKILL_COST) })}</p>
-    ${D.TREES.map(tr => `<div class="sgroup"><div class="slabel">${tr.i} ${t(tr.n)}</div>${tr.nodes.map(nd => { const own = S.skillNodes.includes(nd.id);
-      return `<div class="shoprow skrow${own ? ' own' : ''}"><span><b>${t(nd.n)}</b>${nd.active ? `<i class="tag">${t('主動')}</i>` : ''}<small class="muted">${t(nd.desc)}</small></span>${own ? `<em>✔</em>` : `<button class="primary" data-sk="${nd.id}"${S.money < D.SKILL_COST ? ' disabled' : ''}>${money(D.SKILL_COST)}</button>`}</div>`; }).join('')}</div>`).join('')}
-    <div class="sgroup"><div class="slabel">🎮 ${t('主動技能欄位')}</div><div class="slots">${S.loadout.skills.map((sid, i) => `<label>${t('欄位 {n}', { n: i + 1 })}<select data-slot="${i}"><option value="">${t('— 空 —')}</option>${D.SKILLS.map(d => `<option value="${d.id}"${sid === d.id ? ' selected' : ''}>${d.i} ${t(d.n)}${S.skillNodes.includes(d.id) ? '' : '（' + t('未解鎖') + '）'}</option>`).join('')}</select></label>`).join('')}</div></div>
+  const n = S.skillNodes.length, on = S.treeOn;
+  return `<p class="muted small">${t('每個技能 {c} 解鎖，可以隨時免費重置（台幣全部退回）。第一個是主動技能，要放進下面的欄位，按 1／2 或底部按鈕施放；其他是被動，解鎖就生效。', { c: money(D.SKILL_COST) })}</p>
+    <p class="muted small">${t('體系右邊的開關可以開啟／關閉整個體系，最多同時開啟 {n} 個；關閉的體系技能不會生效，主動技能也不能放進欄位。', { n: D.TREE_MAX })}</p>
+    ${D.TREES.map(tr => { const act = on.includes(tr.k); return `<div class="sgroup tree${act ? '' : ' off'}"><div class="slabel trhead"><span>${tr.i} ${t(tr.n)}</span><label class="sw" title="${esc(t(act ? '關閉體系' : '開啟體系'))}"><input type="checkbox" data-tree="${tr.k}"${act ? ' checked' : ''}><i></i><b>${act ? t('開啟') : t('關閉')}</b></label></div>${tr.nodes.map(nd => { const own = S.skillNodes.includes(nd.id);
+      return `<div class="shoprow skrow${own ? ' own' : ''}"><span><b>${t(nd.n)}</b>${nd.active ? `<i class="tag">${t('主動')}</i>` : ''}<small class="muted">${t(nd.desc)}</small></span>${own ? `<em>✔</em>` : `<button class="primary" data-sk="${nd.id}"${S.money < D.SKILL_COST ? ' disabled' : ''}>${money(D.SKILL_COST)}</button>`}</div>`; }).join('')}</div>`; }).join('')}
+    <div class="sgroup"><div class="slabel">🎮 ${t('主動技能欄位')}</div><div class="slots">${S.loadout.skills.map((sid, i) => `<label>${t('欄位 {n}', { n: i + 1 })}<select data-slot="${i}"><option value="">${t('— 空 —')}</option>${D.SKILLS.filter(d => on.includes(d.id[0])).map(d => `<option value="${d.id}"${sid === d.id ? ' selected' : ''}>${d.i} ${t(d.n)}${S.skillNodes.includes(d.id) ? '' : '（' + t('未解鎖') + '）'}</option>`).join('')}</select></label>`).join('')}</div></div>
     <div class="wrow"><button data-skreset${n ? '' : ' disabled'}>🔄 ${t('免費重置技能（退回 {m}）', { m: money(n * D.SKILL_COST) })}</button></div>`;
+}
+// 第 11 輪：開關技能體系（最多 D.TREE_MAX 個）
+function toggleTree(k, want) {
+  if (want && !S.treeOn.includes(k)) {
+    if (S.treeOn.length >= D.TREE_MAX) { ui.toast(t('最多只能開啟 {n} 個體系，請先關掉一個', { n: D.TREE_MAX }), 'bad'); return prepModal(); }
+    S.treeOn.push(k);
+    const act = D.TREES.find(tr => tr.k === k).nodes.find(nd => nd.active), empty = S.loadout.skills.indexOf('');
+    if (act && empty >= 0 && !S.loadout.skills.includes(act.id)) S.loadout.skills[empty] = act.id;   // 有空欄位就自動放上主動技能
+  } else if (!want) S.treeOn = S.treeOn.filter(x => x !== k);
+  fixSlots(); save(); G.game.refreshSkills(); skillbar(); prepModal();
 }
 function buySkill(id) {
   if (S.skillNodes.includes(id)) return;
@@ -228,7 +243,7 @@ ui.stageClear = () => {
   if (R.stage > S.cleared) { S.cleared = R.stage; save(); }
   modal(`<h2>🎉 STAGE ${R.stage} CLEAR!</h2>${unlockedNames.length ? `<p class="lvup">🔓 ${t('解鎖新部件：{p}', { p: unlockedNames.map(name => t(name)).join('、') })}</p>` : ''}<p>${t('打倒了 {b}！', { b: t(D.BOSSES[(R.stage - 1) % D.BOSSES.length].n) })}</p>
     <div class="sum"><span>${t('本局賺到')}</span><b>${money(R.score)}</b><span>${t('錢包')}</span><b>${money(S.money)}</b><span>${t('擊落')}</span><b>${R.kills}</b></div>
-    <p class="muted small">${t('下一關會回復 1 顆愛心，敵人也會更硬。可以到「整備」的商店花台幣升級。')}</p>
+    <p class="muted small">${t('下一關會回復 1 顆愛心，敵人也會更硬。可以到「整備」花台幣升級。')}</p>
     <div class="brow"><button data-prep>🔧 ${t('整備')}</button><button class="primary" data-next>▶ ${t('前往第 {n} 關', { n: R.stage + 1 })} <span id="cdNum">(${D.CLEAR_COUNTDOWN})</span></button></div>`, true);
   // 第 6 輪：倒數 5 秒沒選就自動進下一關（按任何按鈕就停止倒數）
   let left = D.CLEAR_COUNTDOWN;
@@ -256,6 +271,7 @@ function profileModal() {
 // ---------------- 系統設定 ----------------
 function settingsModal() {
   modal(`<h2>⚙ ${t('系統設定')}</h2>
+    <div class="sgroup"><label class="slabel" for="langSel">🌐 ${t('語言 Language')}</label><div class="wrow"><select id="langSel" data-lang>${G.LANGS.map(l => `<option value="${l.id}" lang="${l.html}"${G.lang() === l.id ? ' selected' : ''}>${l.n}</option>`).join('')}</select></div></div>
     <div class="sgroup"><div class="slabel">🔇 ${t('聲音')}</div><p class="muted small">${t('目前版本沒有音樂和音效。')}</p></div>
     <div class="sgroup"><div class="slabel">☕ ${t('支持作者')}</div><p class="muted small">${t('喜歡這款遊戲的話，歡迎抖內請作者喝杯咖啡，讓飛機旅行繼續飛下去！')}</p>${donateBtn()}${otherGames()}</div>
     <div class="sgroup"><div class="slabel">👤 ${t('飛行員')}</div><div class="wrow"><button data-rename>✏️ ${t('修改名字')}</button></div></div>
@@ -311,7 +327,7 @@ document.addEventListener('click', e => {
     const v = $('#secretCode').value.trim(), R = G.game.R;
     if (v !== D.SECRET_CODE) { ui.toast(t('密碼不對喔'), 'bad'); return; }
     if (!R || !$('#title').hidden) { ui.toast(t('請在出擊中使用'), 'bad'); return; }
-    R.power = D.POWER_MAX; R.hp = R.maxHp; S.allParts = true; save(); ui.toast(t('神秘力量啟動！火力全開、愛心補滿、全部部件免費解鎖'), 'good'); closeModal(); return;
+    R.power = D.POWER_MAX; R.hp = R.maxHp; S.allParts = true; S.money += D.SECRET_MONEY; save(); ui.toast(t('神秘力量啟動！火力全開、愛心補滿、全部部件免費解鎖、台幣 +{m}', { m: fmt(D.SECRET_MONEY) }), 'good'); closeModal(); return;
   }
   if (q('[data-hardreset]')) {
     if (Date.now() - hardArm > 3000) { hardArm = Date.now(); ui.toast(t('再按一次確定清除'), 'bad'); return; }
@@ -325,6 +341,8 @@ document.addEventListener('change', e => {
     $('#lookModel').focus({ preventScroll: true });
     return;
   }
+  if (e.target.id === 'langSel') { S.settings.lang = e.target.value; save(); applyLang(); refreshTop(); skillbar(); settingsModal(); $('#langSel').focus(); return; }
+  const tg = e.target.closest('[data-tree]'); if (tg) return toggleTree(tg.dataset.tree, tg.checked);
   const sl = e.target.closest('[data-slot]');
   if (sl) { S.loadout.skills[+sl.dataset.slot] = sl.value; save(); skillbar(); }
 });
@@ -332,8 +350,15 @@ document.addEventListener('keydown', e => { if (e.key === 'Enter' && $('#nameIn'
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal' && !ui.modalLock) closeModal(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); if (document.hidden && G.game.R && $('#title').hidden && $('#modal').hidden) ui.togglePause(); });
 
+// 第 11 輪：多語系。index.html 的 data-i18n／data-i18n-title、<html lang>、分頁標題
+function applyLang() {
+  const L = G.LANGS.find(l => l.id === G.lang());
+  document.documentElement.lang = L.html; document.title = t('飛機旅行');
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+}
 // ---------------- 初始化 ----------------
-load(); refreshTop(); skillbar(); drawLogo();
+load(); applyLang(); refreshTop(); skillbar(); drawLogo();
 G.paused = true;
 if (!S.name) nameModal(true);
 })();

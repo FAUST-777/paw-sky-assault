@@ -15,8 +15,9 @@
 - 飛機是組裝的（第 3 輪）：`D.PARTS` 機頭＝子彈傷害、機身＝愛心數、翅膀＝速度、尾翼＝閃避率（夾在 `D.DODGE_MIN`~`D.DODGE_MAX`＝1~50%）；`need`＝通過第幾關解鎖（存 `S.cleared`）。存檔 `S.loadout`。一般小怪一發死，只有 `elite` 精英與 Boss 算血量（×`D.ELITE_HP_MUL`）並跳傷害數字。
 - 技能體系（第 5 輪）：`D.TREES` 三條（A 飛彈快遞／B 量子光線／C 3D列印）各 7 節點，每個 `D.SKILL_COST`＝NT$7 解鎖、免費重置退錢，存 `S.skillNodes`；遊戲裡用 `has(id)`（`R.sk`）判斷。每條第 1 個是主動（`D.SKILLS`＋`G.SKILL_FX`，放 3 個欄位 `S.loadout.skills`），其他被動。數值全在 `D.SK`；「1 顆子彈」＝`R.st.dmg`。飛彈 `R.missiles`、紫光束是 `R.bullets` 裡 `beam:1`（藍紫線段，跟敵彈洋紅圓點區分）、無人機 `R.drones`（過關保留）、假飛機 `R.decoy`。能量條目前沒用途。
 - 驗證：puppeteer 用 file:// 載入 `index.html`，只檢查 page error／console error 與腳本斷言，**不截圖**。`G.game.step(dt)` 可以直接快轉模擬。
-- 畫面文字用 `G.t('繁中原文')`，目前只有繁中。
+- 畫面文字用 `G.t('繁中原文')`（第 11 輪起 5 語系：繁中／简中／en／ja／ko，翻譯在 `lang/*.js`）。**新增或改字串後**跑 `node tools/i18n.js --missing` 補 en/ja/ko，再用有 opencc 的 python 跑 `PYTHON=... node tools/i18n.js` 重產簡中；index.html 靜態字用 `data-i18n`。
 - 畫布內部解析度＝240×400 × K（2～5，依顯示大小，game.js `fit()`），draw 開頭 `setTransform(K)`，邏輯座標不變；文字才會銳利。
 - 神秘模式密碼 `D.SECRET_CODE`。
 - 第 4 輪：背景＝`js/terrain.js`（地面借《貓狗裝盔甲》地表配色 `D.BIOMES`，每關依 Boss 區域 `D.STAGE_BIOME`，上方柔和天空漸層＋雲）。敵方子彈一律 `D.EBULLET` 洋紅，地形／粒子／掉落物不要用這個色系。分數＝台幣（`S.money` 錢包，`R.score` 本局），整備有「商店」分頁：部件 `price`（`need` 到了才上架，`S.owned`）、子彈 Power 保底 `S.powerLv`（`D.POWER_SHOP`）。部件副能力：機頭 critDmg、翅膀 atk 攻速、尾翼 crit 暴率。
 - 第 8 輪：小怪除了盔甲貓狗，還有《貓狗裝盔甲》大世界 29 種小怪（`js/mob-pixels.js`＝`G.MOB_PIXELS`，那邊 `G.A.mob(id,0)` 輸出；**不要放比武大會的怪**），`D.ENEMIES` 裡 `kind: 'px'`，每關名單 `D.STAGE_MOBS`，每波重複 `D.SPAWN_MUL` 批。整備只有組裝（含購買、Power 保底）／外觀／技能三頁，沒有獨立商店。外觀 `S.look`（`G.game.look()`），能力值只看 `S.loadout`。選關：`S.lastStage`／`S.maxStage`。部件每部位 10 組（第 8 輪新增 n5~n10 等，配色在 art.js）。技能可學提示 `.blink`（`D.SKILL_HINT_N`）。
+- 第 11 輪：沒有能量條了。技能傷害一律 1 顆子彈（`D.SK`）。技能體系開關 `S.treeOn` 最多 `D.TREE_MAX`＝2 個，`has()` 只認開啟體系；主動欄位 `D.SKILL_SLOTS`＝2。紫光束每彈射 ×`SK.bounceMul`、雙縫額外光束 ×`SK.slitMul`（`b.mul`）。**在 `R.missiles`／`R.bullets` 的 filter 途中新增東西要小心**：已改成 filter 前換新陣列、結束再接回，別改回直接 filter。神秘碼另送 `D.SECRET_MONEY`。

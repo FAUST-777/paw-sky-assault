@@ -11,17 +11,17 @@
   <header id="topbar">
     <button id="nameBtn" class="tb-name" data-profile>👤 <b id="nameTxt">—</b></button>
     <div class="tb-mid"><span id="stageTxt">STAGE 1</span><span id="scoreTxt">0</span></div>
-    <button class="tb-btn" data-pause title="暫停">⏸</button>
-    <button class="tb-btn" data-settings title="設定">⚙</button>
+    <button class="tb-btn" data-pause title="暫停" data-i18n-title="暫停">⏸</button>
+    <button class="tb-btn" data-settings title="設定" data-i18n-title="設定">⚙</button>
   </header>
   <main id="stage">
     <canvas id="cv" width="240" height="400"></canvas>
     <div id="title" class="screen">
-      <div class="logo"><b>飛機旅行</b><small>PLANE TRIP</small></div>
+      <div class="logo"><b data-i18n="飛機旅行">飛機旅行</b><small>PLANE TRIP</small></div>
       <canvas id="logoCv" width="96" height="48"></canvas>
-      <p class="hint">拖曳／方向鍵移動・自動射擊</p>
-      <button class="big primary" data-start>▶ 開始出擊</button>
-      <button data-prep>🔧 整備飛機</button>
+      <p class="hint" data-i18n="拖曳／方向鍵移動・自動射擊">拖曳／方向鍵移動・自動射擊</p>
+      <button class="big primary" data-start>▶ <span data-i18n="開始出擊">開始出擊</span></button>
+      <button data-prep>🔧 <span data-i18n="整備飛機">整備飛機</span></button>
       <p class="best" id="bestTxt"></p>
     </div>
   </main>
@@ -30,6 +30,10 @@
 <div id="modal" hidden><div id="modalBody"></div></div>
 <div id="toast"></div>
 <script src="js/i18n.js"></script>
+<script src="lang/zh-CN.js"></script>
+<script src="lang/en.js"></script>
+<script src="lang/ja.js"></script>
+<script src="lang/ko.js"></script>
 <script src="js/data.js"></script>
 <script src="js/boss-pixels.js"></script>
 <script src="js/mob-pixels.js"></script>
