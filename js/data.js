@@ -73,22 +73,34 @@ D.PARTS = {
     { id: 't10', crit: 50, price: 1800000, n: '星辰尾翼', dodge: 50, need: 20 },
   ],
 };
-// 免費機型外觀，沿用四個部位，可與能力裝備分開搭配。
+// 機型外觀同時用於裝備與外觀庫。statsFrom 指定新部件沿用的裝備階級。
 D.PART_MODELS = [
-  { id: 'a10a', n: 'A-10A 雷霆二式' },
-  { id: 'sr71', n: 'SR-71 黑鳥' },
-  { id: 'f14', n: 'F-14 熊貓式' },
-  { id: 'spitfire', n: 'Spitfire 噴火式' },
-  { id: 'p38', n: 'P-38 閃電' },
-  { id: 'f4u', n: 'F4U 海盜式' },
-  { id: 'me262', n: 'Me 262 燕式' },
-  { id: 'f86', n: 'F-86 軍刀' },
-  { id: 'mirage3', n: '幻象 III' },
-  { id: 'b2', n: 'B-2 幽靈' },
+  { id: 'a10a', n: 'A-10A 雷霆二式', gear: 7 },
+  { id: 'sr71', n: 'SR-71 黑鳥', gear: 8 },
+  { id: 'f14', n: 'F-14 熊貓式', gear: 9 },
+  { id: 'spitfire', n: 'Spitfire 噴火式', gear: 5 },
+  { id: 'p38', n: 'P-38 閃電', gear: 11, statsFrom: 5 },
+  { id: 'f4u', n: 'F4U 海盜式', gear: 12, statsFrom: 6 },
+  { id: 'me262', n: 'Me 262 燕式', gear: 13, statsFrom: 7 },
+  { id: 'f86', n: 'F-86 軍刀', gear: 6 },
+  { id: 'mirage3', n: '幻象 III', gear: 14, statsFrom: 9 },
+  { id: 'b2', n: 'B-2 幽靈', gear: 10 },
 ];
 D.LOOK_PARTS = Object.fromEntries(D.PART_TYPES.map(type => [type.k, D.PART_MODELS.map(model => ({
   id: `${model.id}-${type.k}`, model: model.id, n: `${model.n} ${type.n}`,
 }))]));
+for (const type of D.PART_TYPES) {
+  const parts = D.PARTS[type.k];
+  const prefix = parts[0].id[0], byId = new Map(parts.map(part => [part.id, part]));
+  for (const model of D.PART_MODELS) {
+    const id = prefix + model.gear;
+    const appearance = { n: `${model.n} ${type.n}`, model: model.id };
+    const existing = byId.get(id);
+    if (existing) Object.assign(existing, appearance);
+    else parts.push({ ...byId.get(prefix + model.statsFrom), id, ...appearance });
+  }
+  parts.sort((a, b) => a.need - b.need);
+}
 // 第 4 輪：部件加上副能力（機頭 critDmg 暴傷%、翅膀 atk 攻速%、尾翼 crit 暴率%）與 price 商店售價（台幣），need 關卡到了才能買
 D.CRIT_MAX = 60;
 D.DEFAULT_LOADOUT = { nose: 'n1', body: 'b1', wing: 'w1', tail: 't1', skills: ['A1', 'B1', 'C1'] };

@@ -18,7 +18,10 @@ function load() { try { S = JSON.parse(localStorage.getItem(D.SAVE_KEY)) || {}; 
   S.loadout.skills = S.loadout.skills.map((id, i) => /^skill\d$/.test(id) ? D.DEFAULT_LOADOUT.skills[i] : id);
   // 第 8 輪：上次打到第幾關 S.lastStage、外觀 S.look（空＝跟裝備一樣）
   S.lastStage = S.lastStage || S.maxStage; S.look = S.look || {};
-  if (!Array.isArray(S.owned)) S.owned = Object.values(D.PARTS).flat().filter(p => p.price && p.need <= S.cleared).map(p => p.id);
+  if (!Array.isArray(S.owned)) {
+    const addedModels = new Set(D.PART_MODELS.filter(model => model.statsFrom).map(model => model.id));
+    S.owned = Object.values(D.PARTS).flat().filter(p => p.price && p.need <= S.cleared && !addedModels.has(p.model)).map(p => p.id);
+  }
   G.S = S; G.settings = S.settings; }
 const save = () => { try { localStorage.setItem(D.SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式存不了就算了 */ } };
 ui.save = save;
@@ -138,11 +141,13 @@ function looksTab(lo) {
     ${D.PART_TYPES.map(({ k, i, n }) => {
       const gear = D.PARTS[k], equipped = gear.find(p => p.id === lo[k]) || gear[0];
       const modelParts = D.LOOK_PARTS[k];
+      const selected = S.look[k], owned = gear.filter(partOwned);
+      const selectedModel = gear.find(p => p.id === selected)?.model || modelParts.find(p => p.id === selected)?.model;
       const choices = model ? modelParts.filter(p => p.model === model.id)
-        : [...gear.filter(partOwned), ...(lookModel === 'gear' ? [] : modelParts)];
+        : lookModel === 'gear' ? owned : [...owned.filter(p => !p.model), ...modelParts];
       return `<div class="sgroup"><div class="slabel">${i} ${t(n)}${t('外觀')} <span class="muted small">（${t('裝備中：{p}', { p: t(equipped.n) })}）</span></div><div class="parts">
-        <button class="part${!S.look[k] ? ' on' : ''}" data-look="${k}" data-pid=""><canvas data-pv="${k}:${equipped.id}"></canvas><span>${t('跟裝備一樣')}</span><em>${t('預設')}</em></button>
-        ${choices.map(p => `<button class="part${S.look[k] === p.id ? ' on' : ''}" data-look="${k}" data-pid="${p.id}"><canvas data-pv="${k}:${p.id}"></canvas><span>${t(p.n)}</span></button>`).join('')}
+        <button class="part${!selected ? ' on' : ''}" data-look="${k}" data-pid=""><canvas data-pv="${k}:${equipped.id}"></canvas><span>${t('跟裝備一樣')}</span><em>${t('預設')}</em></button>
+        ${choices.map(p => `<button class="part${selected === p.id || (p.model && p.model === selectedModel) ? ' on' : ''}" data-look="${k}" data-pid="${p.id}"><canvas data-pv="${k}:${p.id}"></canvas><span>${t(p.n)}</span></button>`).join('')}
       </div></div>`;
     }).join('')}`;
 }
@@ -219,8 +224,9 @@ ui.gameOver = () => {
 ui.stageClear = () => {
   const R = G.game.R; record();
   const newParts = Object.values(D.PARTS).flat().filter(p => p.need === R.stage && S.cleared < R.stage);
+  const unlockedNames = [...new Set(newParts.map(p => D.PART_MODELS.find(model => model.id === p.model)?.n || p.n))];
   if (R.stage > S.cleared) { S.cleared = R.stage; save(); }
-  modal(`<h2>🎉 STAGE ${R.stage} CLEAR!</h2>${newParts.length ? `<p class="lvup">🔓 ${t('解鎖新部件：{p}', { p: newParts.map(p => t(p.n)).join('、') })}</p>` : ''}<p>${t('打倒了 {b}！', { b: t(D.BOSSES[(R.stage - 1) % D.BOSSES.length].n) })}</p>
+  modal(`<h2>🎉 STAGE ${R.stage} CLEAR!</h2>${unlockedNames.length ? `<p class="lvup">🔓 ${t('解鎖新部件：{p}', { p: unlockedNames.map(name => t(name)).join('、') })}</p>` : ''}<p>${t('打倒了 {b}！', { b: t(D.BOSSES[(R.stage - 1) % D.BOSSES.length].n) })}</p>
     <div class="sum"><span>${t('本局賺到')}</span><b>${money(R.score)}</b><span>${t('錢包')}</span><b>${money(S.money)}</b><span>${t('擊落')}</span><b>${R.kills}</b></div>
     <p class="muted small">${t('下一關會回復 1 顆愛心，敵人也會更硬。可以到「整備」的商店花台幣升級。')}</p>
     <div class="brow"><button data-prep>🔧 ${t('整備')}</button><button class="primary" data-next>▶ ${t('前往第 {n} 關', { n: R.stage + 1 })} <span id="cdNum">(${D.CLEAR_COUNTDOWN})</span></button></div>`, true);
