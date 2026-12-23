@@ -77,17 +77,118 @@ A.flash = (src, key) => {
 };
 A.enemy = (id, def) => A.sprite(def.kind === 'dog' ? A.DOG : A.CAT, def.pal, 'en_' + id);
 A.ship = () => A.sprite(A.SHIP, null, 'ship');
-// 第 3 輪：組裝飛機（17×15）。lo＝{ nose, body, wing, tail } 部件 id
-A.part = (type, id) => { const p = G.D.PARTS[type].find(q => q.id === id) || G.D.PARTS[type][0]; return A.sprite(p.px, p.pal, 'pt_' + p.id); };
+
+// 飛機部件依配件 id 對應美術。每張圖只畫左半，套用時沿機身中線鏡像。
+const MUSTANG = { k: '#101829', d: '#424c5f', a: '#75808e', s: '#aab3bf', l: '#eff6f4',
+  e: '#156b78', c: '#7ae4e8', y: '#db990b', j: '#ffdf4e', r: '#cf3444' };
+const PHANTOM = { k: '#121827', d: '#333b37', a: '#69724c', s: '#9a9d75', l: '#eee3be',
+  g: '#565c39', h: '#818950', n: '#c8a77b', b: '#163756', u: '#2c6c9c', v: '#8bd3ed' };
+const RAPTOR = { k: '#0e1728', d: '#38475e', a: '#647690', s: '#93a8be', l: '#d2e0eb',
+  b: '#26354b', v: '#6eb4c6', y: '#bc680f', j: '#ffbf35', e: '#ffe08a' };
+const RAPTOR_ARMORED = { ...RAPTOR, d: '#303b53', a: '#516181', s: '#8199b7', l: '#bdd1e3', v: '#57b9cf' };
+
+const PART_ART = {
+  // P-51D Mustang：黃鼻螺旋槳、銀色直翼與紅色機尾
+  n1: [MUSTANG, [
+    '........', '.......k', '......ky', '.kkkkkyj', '.jdddkjy', '......ky',
+    '......kj', '.....kdy', '.....kls', '.....kas', '.....kss',
+  ]],
+  b1: [MUSTANG, [
+    '....kas', '....kls', '....ksc', '....kce', '....kee', '....kee',
+    '....kde', '....ksd', '....kla', '....ksa', '....ksa', '.....ks',
+    '.....ks', '.....ks', '.....kr', '.....kr', '......r',
+  ]],
+  w1: [MUSTANG, [
+    '', '', '..........kkkkkkk', '....kkkkkklllssak', '.kkklllllssssaaak',
+    'klllsasssasssaaak', 'ksssassssassaaaak', '.kssassaaasaaaaak', '..kkdddkaadddddk.',
+    '.....kkkkkkkkkk..',
+  ]],
+  t1: [MUSTANG, [
+    '..........kd', '.........kdr', '.......kksar', '.....kkllsar', '....kssasssr',
+    '....kaaaadar', '.....kkkkkkr', '..........kr', '...........k',
+  ]],
+
+  // F-4 Phantom II：雙座艙、迷彩後掠翼與雙噴口
+  n2: [PHANTOM, [
+    '.......k', '.......l', '......kd', '......ks', '......kn', '......kg',
+    '.....kgn', '.....kng', '.....kgd', '.....kdu', '.....kdv',
+  ]],
+  b2: [PHANTOM, [
+    '..knngd', '..klgdu', '..kdkvv', '..kdkbu', '..kdkdg', '..knkvu',
+    '..khkbu', '..kgkdd', '..kgngs', '..khngg', '..knngg', '..khggg',
+    '..kgkgn', '..kdkgn', '..kdkng', '..kkkgg', '...k.gg',
+  ]],
+  w2: [PHANTOM, [
+    '', '', '', '............kkkkk', '...........klgnnk', '..........klgnhgk',
+    '.........klgggghk', '........klgghnngk', '.......klnggnnghk', '......klngghhgggk',
+    '.....klhggnggghnk', '....klgggnghhgnnk', '...klgghnghgngggk', '...kghgngkkkkkkkk',
+    '...kkkkkk........',
+  ]],
+  t2: [PHANTOM, [
+    '.........kgg', '........kngg', '.......kngng', '......knsgng', '.....klgdbkg',
+    '....ksgndbkg', '...knggnkdkh', '...kkggk..kg', '.....kk....k',
+  ]],
+
+  // F-22 Raptor：琥珀艙罩、切角翼與方形噴口
+  n3: [RAPTOR, [
+    '........', '.......k', '.......l', '......kl', '......ks', '.....ksa',
+    '.....kaj', '.....kje', '....ksje', '....kaye', '...ksajy',
+  ]],
+  b3: [RAPTOR, [
+    '..ksaye', '..kasjy', '..kbdky', '.kabdka', '.ksbkaa', '.kadssa',
+    '.kaasaa', '.kadbsa', '.kaabsa', '.kadasd', '.kdasad', '.kadbad',
+    '..kadad', '..kdbad', '..kdbad', '...kddk', '...kddk',
+  ]],
+  w3: [RAPTOR, [
+    '', '', '............kkkkk', '...........klsadk', '..........klsaadk',
+    '.........klsaaadk', '........klsaaddak', '.......klaadddaak', '......klsaadadaak',
+    '.....klsadddaaak.', '....klsaddddddk..', '...klsaddddddk...', '...ksadaaddkk....',
+    '...kkasaddk......', '.....kkkkk.......',
+  ]],
+  t3: [RAPTOR, [
+    '.........kad', '........klad', '.......klada', '......ksabda', '.....ksabkdd',
+    '....ksabkdsk', '....kaaddkdk', '.....kak.kkk', '......kk....',
+  ]],
+
+  // F-22 的重裝變體：加寬機鼻與機翼護板、雙尾翼強化外緣
+  n4: [RAPTOR_ARMORED, [
+    '.......k', '......kl', '......ks', '.....ksa', '.....kbd', '....ksad',
+    '....klby', '...ksaje', '...kvbje', '...kddjy', '...ksabk',
+  ]],
+  b4: [RAPTOR_ARMORED, [
+    '.klsdjy', '.kvsabk', '.kadbad', 'klsbbsa', 'kadbasa', 'kvadsaa',
+    'kadksad', 'ksaaabd', 'kasadbd', 'kaaddsa', '.kaadba', '.kvsdad',
+    '.ksddad', '..kabdk', '..kdbdk', '..ksadk', '..kdddk',
+  ]],
+  w4: [RAPTOR_ARMORED, [
+    '', '', '............kkkkk', '...........ksssak', '..........kladdak',
+    '.........klsdadak', '........ksadddsak', '.......klsadasaak', '......kladdassaak',
+    '.....klsadaadadak', '....kladdadadddak', '...klsaaadadddkk.', '..kvsaaadadadk...',
+    '..ksaaadadkkk....', '..kkkkkkkk.......',
+  ]],
+  t4: [RAPTOR_ARMORED, [
+    '........klsd', '.......klasd', '......ksadda', '.....ksadkdd', '....kladdkdk',
+    '...klasdkvdk', '...ksadkdsdk', '....kak.kddk', '.....kk.kkkk',
+  ]],
+};
+
+const PLANE_W = 34, PLANE_H = 30;
+A.part = (type, id) => {
+  const parts = G.D.PARTS[type], part = parts.find(p => p.id === id) || parts[0];
+  const [pal, half] = PART_ART[part.id];
+  const rows = type === 'wing' ? half : half.map(row => row + [...row].reverse().join(''));
+  return A.sprite(rows, pal, 'pt_' + part.id);
+};
 A.plane = lo => {
-  const key = 'pl_' + lo.nose + lo.body + lo.wing + lo.tail; if (cache[key]) return cache[key];
-  const c = document.createElement('canvas'); c.width = 17; c.height = 15;
+  const key = 'pl_' + [lo.nose, lo.body, lo.wing, lo.tail].join(':'); if (cache[key]) return cache[key];
+  const c = document.createElement('canvas'); c.width = PLANE_W; c.height = PLANE_H;
   const x = c.getContext('2d'), wing = A.part('wing', lo.wing);
-  x.drawImage(wing, 0, 6);
-  x.save(); x.translate(17, 0); x.scale(-1, 1); x.drawImage(wing, 0, 6); x.restore();   // 右翅鏡像
-  x.drawImage(A.part('tail', lo.tail), 3, 12);
-  x.drawImage(A.part('body', lo.body), 6, 5);
-  x.drawImage(A.part('nose', lo.nose), 6, 0);
+  x.drawImage(wing, 0, 9);
+  x.save(); x.translate(PLANE_W, 0); x.scale(-1, 1); x.drawImage(wing, 0, 9); x.restore();
+  const tail = A.part('tail', lo.tail), body = A.part('body', lo.body), nose = A.part('nose', lo.nose);
+  x.drawImage(tail, (PLANE_W - tail.width) / 2, 21);
+  x.drawImage(body, (PLANE_W - body.width) / 2, 9);
+  x.drawImage(nose, (PLANE_W - nose.width) / 2, 0);
   return (cache[key] = c);
 };
 A.crown = () => A.sprite(A.CROWN, null, 'crown');

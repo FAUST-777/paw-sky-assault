@@ -12,8 +12,7 @@ D.PLAYER = { fire: 0.16, inv: 1.4, dodgeInv: 0.4 };   // fire＝攻速 100% 時�
 D.DODGE_MIN = 1; D.DODGE_MAX = 50;   // 閃避率上下限（%）
 
 // 第 3 輪：飛機部件。nose 機頭＝子彈傷害、body 機身＝愛心數、wing 翅膀＝速度、tail 尾翼＝閃避率
-//   need＝要先通過第幾關才解鎖（0＝一開始就有）；pal＝像素圖配色 a 主色 l 亮色；px＝像素圖
-//   組裝：機頭 5×5 在上、機身 5×7 在中、左右翅膀 6×5（只畫左邊，右邊鏡像）、尾翼 11×3 在下
+//   need＝要先通過第幾關才解鎖（0＝一開始就有）；art.js 依部件 id 選擇像素圖
 D.PART_TYPES = [
   { k: 'nose', n: '機頭', stat: '子彈傷害、暴傷', i: '💥' },
   { k: 'body', n: '機身', stat: '最大HP（愛心）', i: '❤' },
@@ -22,28 +21,28 @@ D.PART_TYPES = [
 ];
 D.PARTS = {
   nose: [
-    { id: 'n1', critDmg: 150, price: 0, n: '標準機頭', dmg: 10, need: 0, pal: { a: '#00e5ff', l: '#bff9ff' }, px: ['..k..', '.kak.', '.kwk.', 'kalak', 'kaaak'] },
-    { id: 'n2', critDmg: 165, price: 8000, n: '尖刺機頭', dmg: 14, need: 1, pal: { a: '#ff3b3b', l: '#ffb3b3' }, px: ['..k..', '..k..', '.kak.', 'kawak', 'kaaak'] },
-    { id: 'n3', critDmg: 180, price: 30000, n: '雙管機頭', dmg: 18, need: 3, pal: { a: '#ffd000', l: '#fff3a0' }, px: ['k...k', 'ka.ak', 'kakak', 'kawak', 'kaaak'] },
-    { id: 'n4', critDmg: 200, price: 90000, n: '巨砲機頭', dmg: 24, need: 6, pal: { a: '#ff2e88', l: '#ffa8d0' }, px: ['.kkk.', 'kawak', 'kawak', 'kalak', 'kaaak'] },
+    { id: 'n1', critDmg: 150, price: 0, n: '標準機頭', dmg: 10, need: 0 },
+    { id: 'n2', critDmg: 165, price: 8000, n: '尖刺機頭', dmg: 14, need: 1 },
+    { id: 'n3', critDmg: 180, price: 30000, n: '雙管機頭', dmg: 18, need: 3 },
+    { id: 'n4', critDmg: 200, price: 90000, n: '巨砲機頭', dmg: 24, need: 6 },
   ],
   body: [
-    { id: 'b1', price: 0, n: '輕型機身', hearts: 3, need: 0, pal: { a: '#e8e8ff', l: '#ffffff' }, px: ['kalak', 'kaeak', 'kaeak', 'kalak', 'kaaak', 'kalak', '.kak.'] },
-    { id: 'b2', price: 8000, n: '標準機身', hearts: 4, need: 1, pal: { a: '#ff7a00', l: '#ffc080' }, px: ['kalak', 'kaeak', 'kaeak', 'kaaak', 'kylyk', 'kaaak', 'kaaak'] },
-    { id: 'b3', price: 30000, n: '裝甲機身', hearts: 5, need: 3, pal: { a: '#3ad13a', l: '#a8ff8a' }, px: ['klalk', 'keeek', 'kaeak', 'klalk', 'kaaak', 'kalak', 'kaaak'] },
-    { id: 'b4', price: 90000, n: '要塞機身', hearts: 6, need: 6, pal: { a: '#8a3dff', l: '#cfa8ff' }, px: ['kkkkk', 'keeek', 'keeek', 'kakak', 'kalak', 'kakak', 'kaaak'] },
+    { id: 'b1', price: 0, n: '輕型機身', hearts: 3, need: 0 },
+    { id: 'b2', price: 8000, n: '標準機身', hearts: 4, need: 1 },
+    { id: 'b3', price: 30000, n: '裝甲機身', hearts: 5, need: 3 },
+    { id: 'b4', price: 90000, n: '要塞機身', hearts: 6, need: 6 },
   ],
   wing: [
-    { id: 'w1', atk: 100, price: 0, n: '直翼', speed: 120, need: 0, pal: { a: '#ffd000', l: '#fff3a0' }, px: ['.....k', '..kkak', 'kaaaak', 'kllllk', 'kkkkkk'] },
-    { id: 'w2', atk: 110, price: 8000, n: '後掠翼', speed: 150, need: 1, pal: { a: '#00b8d9', l: '#8ff4ff' }, px: ['....kk', '...kak', '..kaak', '.kalak', 'kkkkkk'] },
-    { id: 'w3', atk: 125, price: 30000, n: '三角翼', speed: 180, need: 3, pal: { a: '#ff2e88', l: '#ffa8d0' }, px: ['.....k', '....kk', '...kak', '.kaalk', 'kaaaak'] },
-    { id: 'w4', atk: 140, price: 90000, n: '噴射翼', speed: 210, need: 6, pal: { a: '#7dff4f', l: '#d4ffbd' }, px: ['.....k', 'kk..kk', 'kakkak', 'kaaaak', 'kokkok'] },
+    { id: 'w1', atk: 100, price: 0, n: '直翼', speed: 120, need: 0 },
+    { id: 'w2', atk: 110, price: 8000, n: '後掠翼', speed: 150, need: 1 },
+    { id: 'w3', atk: 125, price: 30000, n: '三角翼', speed: 180, need: 3 },
+    { id: 'w4', atk: 140, price: 90000, n: '噴射翼', speed: 210, need: 6 },
   ],
   tail: [
-    { id: 't1', crit: 5, price: 0, n: '標準尾翼', dodge: 1, need: 0, pal: { a: '#00e5ff', l: '#bff9ff' }, px: ['...kaaak...', '..kalllak..', '...kkkkk...'] },
-    { id: 't2', crit: 10, price: 8000, n: 'V型尾翼', dodge: 10, need: 1, pal: { a: '#ffd000', l: '#fff3a0' }, px: ['.k.kaaak.k.', 'kak.kak.kak', '.kkkkkkkkk.'] },
-    { id: 't3', crit: 15, price: 30000, n: '雙垂尾', dodge: 25, need: 3, pal: { a: '#ff7a00', l: '#ffc080' }, px: ['ka.kaaak.ak', 'kak.kak.kak', 'kkk.kkk.kkk'] },
-    { id: 't4', crit: 20, price: 90000, n: '幻影尾翼', dodge: 50, need: 6, pal: { a: '#c28cff', l: '#f0e0ff' }, px: ['kaakaaakaak', '.klk.k.klk.', '..k.kkk.k..'] },
+    { id: 't1', crit: 5, price: 0, n: '標準尾翼', dodge: 1, need: 0 },
+    { id: 't2', crit: 10, price: 8000, n: 'V型尾翼', dodge: 10, need: 1 },
+    { id: 't3', crit: 15, price: 30000, n: '雙垂尾', dodge: 25, need: 3 },
+    { id: 't4', crit: 20, price: 90000, n: '幻影尾翼', dodge: 50, need: 6 },
   ],
 };
 // 第 4 輪：部件加上副能力（機頭 critDmg 暴傷%、翅膀 atk 攻速%、尾翼 crit 暴率%）與 price 商店售價（台幣），need 關卡到了才能買

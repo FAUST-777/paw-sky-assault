@@ -101,11 +101,13 @@ function prepModal() {
       const own = partOwned(p), ok = partUnlocked(p);
       return `<div class="shoprow"><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}<small class="muted"> ${partVal(pt.k, p)}</small></span>${own ? `<em>✔ ${t('已擁有')}</em>` : ok ? `<button class="primary" data-buy="${pt.k}:${p.id}"${S.money < p.price ? ' disabled' : ''}>${money(p.price)}</button>` : `<em>🔒 ${t('通過第 {n} 關', { n: p.need })}</em>`}</div>`; }).join('')}</div>`).join('')}`;
   modal(`<h2>🔧 ${t('整備')}</h2>
-    <div class="prev"><canvas id="prepCv" width="17" height="15"></canvas></div>
+    <div class="prev"><canvas id="prepCv"></canvas></div>
     ${statPanel(st)}${tabs}${prepTab === 'shop' ? shop : prepTab === 'skill' ? skillTab() : build}
     <div class="brow"><button class="primary" data-prepdone>✔ ${t('完成')}</button></div>`);
   $('#modalBody').scrollTop = keep;
-  const pc = $('#prepCv').getContext('2d'); pc.imageSmoothingEnabled = false; pc.drawImage(G.A.plane(lo), 0, 0);
+  const preview = $('#prepCv'), plane = G.A.plane(lo);
+  preview.width = plane.width; preview.height = plane.height;
+  preview.getContext('2d').drawImage(plane, 0, 0);
   document.querySelectorAll('[data-pv]').forEach(c => { const [k, id] = c.dataset.pv.split(':'), img = G.A.part(k, id); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); });
 }
 // 第 5 輪：技能分頁（三條體系，每個 NT$7 解鎖，免費重置退回台幣）
