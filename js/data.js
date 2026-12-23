@@ -196,7 +196,13 @@ D.WORLD_FORMS = ['line', 'v', 'spread', 'side'];
 D.SPAWN_MUL = 9;         // 第 8 輪 3 批 → 第 13 輪 9 批（小怪總數再 ×3）
 D.BATCH_GAP = 40;        // 第 13 輪：每批往上錯開幾 px
 // 第 13 輪：小怪血量＝D.MOB_HP（1 發基礎子彈）×（1＋每 D.MOB_HP_EVERY 關 +1），最多 D.MOB_HP_MAX 發
-D.MOB_HP = 5; D.MOB_HP_EVERY = 3; D.MOB_HP_MAX = 5;
+D.MOB_HP = 5; D.MOB_HP_EVERY = 10; D.MOB_HP_MAX = 2;   // 第 14 輪：1～10 關 1 發、11 關起 2 發（技能滿時小怪出現 1～2 秒內死）
+
+// 第 14 輪：木頭人訓練場。木頭人＝D.ENEMIES.dummy（不會動、不會打人、不會死），y＝站的高度、gap＝多隻時的間距
+D.TRAIN = { y: 110, gap: 52, maxN: 4 };
+D.ENEMIES.dummy = { n: '木頭人', kind: 'dummy', hp: 1, elite: true, sp: 0, score: 0, pal: { m: '#c98b4f' }, move: 'none', shoot: 0 };
+// 傷害分布的來源名稱（技能用 D.TREES 的名字）
+D.DMG_SRC = { gun: '主砲', drone: '無人機子彈', B2: '紫光束（主砲）', B4: '雙縫干涉光束', C2: '無人機爆炸' };
 
 // Boss 沿用《貓狗裝盔甲》的 14 隻王（像素圖在 js/boss-pixels.js，從 meowoof-knights 複製）
 //   依那款遊戲的等級順序輪替；col＝Boss 代表色（第 4 輪起子彈不用它，統一 D.EBULLET）；hp 會乘上關卡倍率

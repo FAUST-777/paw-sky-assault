@@ -101,3 +101,23 @@ a.donate{display:inline-block;background:#ff2e88;color:#fff;border:3px solid #12
 .sw b{min-width:2.5em;color:#c9b8ff}.sw input:checked ~ b{color:#7dff4f}
 .tree.off .skrow{opacity:.45}
 .prev.stick{position:sticky;top:-18px;z-index:5;box-shadow:0 4px 0 #12002b}
+/* 第 14 輪：木頭人訓練場面板 */
+#trainPanel{position:absolute;top:28px;right:6px;z-index:6;width:min(230px,62%);background:rgba(18,0,43,.88);border:3px solid #ffe600;box-shadow:3px 3px 0 #000;font-size:11px;color:#fff}
+#trainPanel[hidden]{display:none}
+#trainPanel .trh{display:flex;justify-content:space-between;align-items:center;padding:4px 6px;background:#4a1a99;cursor:pointer;color:#ffe600}
+#trainPanel .trb{padding:4px 6px;display:flex;flex-direction:column;gap:4px}
+#trainPanel.mini .trb{display:none}
+#trainPanel .trrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#trainPanel .trrow>span{min-width:3.6em;color:#c9b8ff}
+#trainPanel button{padding:3px 7px;font-size:11px;background:#2a0066;color:#fff;box-shadow:2px 2px 0 #12002b}
+#trainPanel button.on{background:#ffe600;color:#12002b}
+#trainPanel button.primary{background:#7dff4f;color:#12002b}
+#trainPanel .trstat{display:flex;justify-content:space-between;gap:6px;padding:4px 6px;border-top:2px solid #4b2d8f;color:#c9b8ff}
+#trainPanel .trstat b{color:#ffe600}
+.trtabw{overflow-x:auto;margin:6px 0}
+.trtab{width:100%;border-collapse:collapse;font-size:11px}
+.trtab th,.trtab td{padding:4px 5px;border-bottom:1px solid #4b2d8f;text-align:left;white-space:nowrap}
+.trtab th{color:#ffe600}
+.trpct{position:relative;min-width:70px;height:14px;background:#12002b;border:1px solid #4b2d8f}
+.trpct i{position:absolute;inset:0 auto 0 0;background:#7a4dff}
+.trpct span{position:relative;padding-left:3px;font-size:10px}

@@ -77,7 +77,7 @@ A.flash = src => {
   flashCache.set(src, c);
   return c;
 };
-A.enemy = (id, def) => def.kind === 'px' ? A.mob(id) : A.sprite(def.kind === 'dog' ? A.DOG : A.CAT, def.pal, 'en_' + id);
+A.enemy = (id, def) => def.kind === 'dummy' ? A.dummy() : def.kind === 'px' ? A.mob(id) : A.sprite(def.kind === 'dog' ? A.DOG : A.CAT, def.pal, 'en_' + id);
 // 第 8 輪：《貓狗裝盔甲》大世界小怪 G.MOB_PIXELS[id] = [寬, 高, base64 RGBA]（原圖面向右）
 A.mob = id => {
   const key = 'mob_' + id; if (cache[key]) return cache[key];
@@ -446,6 +446,32 @@ A.plane = lo => {
   if (planeCache.size > 64) planeCache.delete(planeCache.keys().next().value);
   return c;
 };
+// 第 14 輪：木頭人（稻草頭、木頭身體、橫木手臂、胸口靶心）
+A.DUMMY = [
+  '......kkkk......',
+  '.....kyyyyk.....',
+  '....kyyhyyyk....',
+  '....kykyykyk....',
+  '....kyyyyyyk....',
+  '.....kyyyyk.....',
+  '......kddk......',
+  'kkkkkkkddkkkkkkk',
+  'kwwwwwwwwwwwwwwk',
+  'kkkkkkwwwwkkkkkk',
+  '.....kwrrwk.....',
+  '.....krwwrk.....',
+  '.....krwrrk.....',
+  '.....kwrrwk.....',
+  '.....kwwwwk.....',
+  '.....kwwwwk.....',
+  '......kddk......',
+  '......kddk......',
+  '......kddk......',
+  '....kkkddkkk....',
+  '...kddddddddk...',
+  '...kkkkkkkkkk...',
+];
+A.dummy = () => A.sprite(A.DUMMY, { y: '#e8c86a', h: '#c9a24a', w: '#b07a42', d: '#7a5128', r: '#e8303a' }, 'dummy');
 A.crown = () => A.sprite(A.CROWN, null, 'crown');
 // 《貓狗裝盔甲》Boss 圖：G.BOSS_PIXELS[id] = [寬, 高, base64 RGBA]
 A.boss = id => {

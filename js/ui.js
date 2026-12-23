@@ -84,7 +84,9 @@ ui.hudTick = () => {
   const sc = S.money, st = R ? R.stage : 1;   // 頂列顯示錢包台幣
   if (sc !== lastScore) { $('#scoreTxt').textContent = money(sc); lastScore = sc; hintTick(); }
   if (Date.now() - lastSave > 10000) { lastSave = Date.now(); save(); }
-  if (st !== lastStage) { $('#stageTxt').textContent = 'STAGE ' + st; lastStage = st; }
+  const stLabel = R && R.train ? '🪵 ' + t('訓練場') : 'STAGE ' + st;
+  if (stLabel !== lastStage) { $('#stageTxt').textContent = stLabel; lastStage = stLabel; }
+  trainTick();
   // 技能冷卻
   S.loadout.skills.forEach((sid, i) => { const d = skillDef(sid), c = document.getElementById('cd' + i); if (c) c.style.transform = `scaleY(${R && d && d.cd ? R.skillCd[i] / d.cd : 0})`; });
 };
@@ -198,7 +200,7 @@ function buyPower() {
   const R = G.game.R; if (R) R.power = Math.max(R.power, S.powerLv);
   ui.toast(t('子彈 Power 保底升到 LV {n}', { n: S.powerLv }), 'good'); prepModal();
 }
-function prepDone() { prepTab = 'build'; armBuy = ''; save(); skillbar(); G.game.applyLoadout(); closeModal(); }
+function prepDone() { prepTab = 'build'; armBuy = ''; save(); skillbar(); G.game.applyLoadout(); const T = G.game.R && G.game.R.train; if (T) { G.game.trainSet({}); trainPanel(); ui.toast(t('整備改了：傷害重新計算')); } closeModal(); }
 function drawLogo() {
   const c = $('#logoCv'), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
   const cat = G.A.enemy('catSoldier', D.ENEMIES.catSoldier), dog = G.A.enemy('dogSoldier', D.ENEMIES.dogSoldier), sh = G.A.ship();
@@ -261,6 +263,65 @@ ui.togglePause = () => {
   modal(`<h2>⏸ ${t('暫停中')}</h2><div class="brow"><button data-totitle>${t('放棄回標題')}</button><button class="primary" data-close>▶ ${t('繼續')}</button></div>`);
 };
 
+// ---------------- 第 14 輪：木頭人訓練場（參考《貓狗裝盔甲》武道訓練場、下潛模式木頭訓練場）----------------
+const fmtK = v => (v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e4 ? (v / 1e3).toFixed(1) + 'K' : String(Math.round(v)));
+const srcName = k => { const nd = D.TREES.flatMap(tr => tr.nodes).find(n => n.id === k); return D.DMG_SRC[k] ? t(D.DMG_SRC[k]) : nd ? t(nd.n) : k; };
+function startTraining() {
+  if (!S.name) { nameModal(true); return; }
+  $('#title').hidden = true; hideModal();
+  const c = S.trainCfg || {};
+  G.game.train(Math.max(1, Math.min(D.TRAIN.maxN, c.n || 1)), Math.max(1, Math.min(D.POWER_MAX, c.pw || D.POWER_MAX)), { auto: c.auto !== false });
+  trainPanel(); ui.toast(t('選好木頭人數量和 Power，按「開始」就會自動射擊'));
+}
+let trainFold = false, lastTrainOn = false;
+function trainPanel() {
+  const box = $('#trainPanel'), T = G.game.R && G.game.R.train;
+  box.hidden = !T; if (!T) return;
+  box.classList.toggle('mini', trainFold);
+  box.innerHTML = `<div class="trh" data-tr="fold"><b>🪵 ${t('木頭人訓練場')}</b><i>${trainFold ? '▸' : '▾'}</i></div>
+    <div class="trb">
+      <div class="trrow"><span>${t('木頭人')}</span>${Array.from({ length: D.TRAIN.maxN }, (_, i) => i + 1).map(n => `<button class="${T.n === n ? 'on' : ''}" data-tr="n:${n}">${n}</button>`).join('')}</div>
+      <div class="trrow"><span>Power</span>${Array.from({ length: D.POWER_MAX }, (_, i) => i + 1).map(n => `<button class="${T.pw === n ? 'on' : ''}" data-tr="pw:${n}">${n}</button>`).join('')}</div>
+      <div class="trrow"><label><input type="checkbox" data-trauto${T.auto ? ' checked' : ''}> ${t('自動放主動技能')}</label></div>
+      <div class="trrow">${T.run ? `<button data-tr="stop">⏹ ${t('停止')}</button>` : `<button class="primary" data-tr="start">▶ ${t('開始')}</button>`}<button data-tr="reset">🧹 ${t('清空')}</button><button data-tr="dist">📊 ${t('分布')}</button><button data-tr="out">🏃 ${t('離開')}</button></div>
+    </div>
+    <div class="trstat" data-trstat>${trainStat()}</div>`;
+}
+function trainStat() {
+  const T = G.game.R && G.game.R.train; if (!T) return '';
+  return `<span>⚔ DPS <b>${fmtK(T.time > 0.5 ? T.total / T.time : 0)}</b></span><span>💥 <b>${fmtK(T.total)}</b></span><span>⏱ <b>${T.time.toFixed(1)}s</b></span>`;
+}
+let trainUiT = 0;
+function trainTick() {
+  const T = G.game.R && G.game.R.train, on = !!T && $('#title').hidden;
+  if (on !== lastTrainOn) { lastTrainOn = on; if (on) trainPanel(); else $('#trainPanel').hidden = true; }
+  if (!on || Date.now() - trainUiT < 250) return; trainUiT = Date.now();
+  const el = document.querySelector('[data-trstat]'); if (el) el.innerHTML = trainStat();
+}
+function trainDist() {
+  const T = G.game.R.train, rows = Object.entries(T.br).sort((a, b) => b[1].sum - a[1].sum), sum = rows.reduce((a, [, r]) => a + r.sum, 0) || 1;
+  const body = rows.length ? rows.map(([k, r], i) => `<tr><td>${i + 1}</td><td>${esc(srcName(k))}</td><td><div class="trpct"><i style="width:${(r.sum / sum * 100).toFixed(1)}%"></i><span>${(r.sum / sum * 100).toFixed(1)}%</span></div></td><td>${fmtK(r.sum)}</td><td>${fmtK(T.time > 0.5 ? r.sum / T.time : 0)}</td><td>${fmtK(r.max)}</td><td>${r.n}</td></tr>`).join('')
+    : `<tr><td colspan="7" class="muted">${t('還沒有傷害紀錄，按「開始」打木頭人吧')}</td></tr>`;
+  modal(`<h2>📊 ${t('傷害分布')}</h2>
+    <p class="muted small">⚔ DPS ${fmtK(T.time > 0.5 ? T.total / T.time : 0)}　💥 ${t('總傷害')} ${fmtK(T.total)}　⏱ ${T.time.toFixed(1)}s　🪵 ${t('木頭人 {n} 隻・Power {p}', { n: T.n, p: T.pw })}</p>
+    <div class="trtabw"><table class="trtab"><thead><tr><th>#</th><th>${t('傷害來源')}</th><th>${t('佔比')}</th><th>${t('總傷害')}</th><th>DPS</th><th>${t('最高單下')}</th><th>${t('次數')}</th></tr></thead><tbody>${body}</tbody></table></div>
+    <p class="muted small">${t('木頭人不會死，所以「飛彈寄生」這種擊殺才觸發的技能不會出現。')}</p>
+    <div class="brow"><button data-trdist>🔄 ${t('重新整理')}</button><button class="primary" data-close>${t('關閉')}</button></div>`);
+}
+function trainAct(k) {
+  const R = G.game.R, T = R && R.train; if (!T) return;
+  const [a, v] = k.split(':');
+  if (a === 'fold') { trainFold = !trainFold; return trainPanel(); }
+  if (a === 'n' || a === 'pw') { G.game.trainSet({ [a]: +v }); S.trainCfg = { n: T.n, pw: T.pw, auto: T.auto }; save(); }
+  if (a === 'start') G.game.trainRun(true);
+  if (a === 'stop') G.game.trainRun(false);
+  if (a === 'reset') G.game.trainSet({});
+  if (a === 'dist') { trainPanel(); return trainDist(); }
+  if (a === 'out') { $('#trainPanel').hidden = true; record0(); G.game.start(1); G.paused = true; $('#title').hidden = false; lastTrainOn = false; return; }
+  trainPanel();
+}
+const record0 = () => refreshTop();   // 離開訓練場不記分數
+
 // ---------------- 個人檔案 ----------------
 function profileModal() {
   modal(`<h2>👤 ${esc(S.name || '—')}</h2>
@@ -321,7 +382,10 @@ document.addEventListener('click', e => {
   if (q('[data-retry]')) return startGame(1);
   if (q('[data-continue]')) { const st = G.game.R.stage; return startGame(st); }
   if (q('[data-next]')) return goNext();
-  if (q('[data-totitle]')) { hideModal(); record(); G.game.start(1); G.paused = true; $('#title').hidden = false; return; }
+  if (q('[data-train]')) return startTraining();
+  const tr = e.target.closest('#trainPanel [data-tr]'); if (tr) return trainAct(tr.dataset.tr);
+  if (q('[data-trdist]')) return trainDist();
+  if (q('[data-totitle]')) { hideModal(); if (!(G.game.R && G.game.R.train)) record(); G.game.start(1); G.paused = true; $('#title').hidden = false; return; }
   const sk = q('[data-skill]'); if (sk) { G.game.R && $('#title').hidden ? G.game.useSkill(+sk.dataset.skill) : ui.toast(t('出擊中才能施放技能')); return; }
   if (q('[data-secret]')) {
     const v = $('#secretCode').value.trim(), R = G.game.R;
@@ -342,6 +406,7 @@ document.addEventListener('change', e => {
     return;
   }
   if (e.target.id === 'langSel') { S.settings.lang = e.target.value; save(); applyLang(); refreshTop(); skillbar(); settingsModal(); $('#langSel').focus(); return; }
+  if (e.target.matches('[data-trauto]')) { const T = G.game.R && G.game.R.train; if (T) { T.auto = e.target.checked; S.trainCfg = { n: T.n, pw: T.pw, auto: T.auto }; save(); } return; }
   const tg = e.target.closest('[data-tree]'); if (tg) return toggleTree(tg.dataset.tree, tg.checked);
   const sl = e.target.closest('[data-slot]');
   if (sl) { S.loadout.skills[+sl.dataset.slot] = sl.value; save(); skillbar(); }
