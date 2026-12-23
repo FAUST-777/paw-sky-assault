@@ -30,6 +30,8 @@ game.powerFloor = powerFloor;
 // 第 4 輪：分數＝台幣，賺到的同時進錢包（G.S.money）
 function earn(n) { R.score += n; if (G.S) G.S.money = (G.S.money || 0) + n; }
 const loadout = () => (G.S && G.S.loadout) || D.DEFAULT_LOADOUT;
+// 第 8 輪：外觀跟裝備分開。G.S.look[部位]＝外觀用的部件 id（空＝跟裝備一樣），能力值一律看 loadout
+game.look = (lo = loadout()) => { const lk = (G.S && G.S.look) || {}, o = {}; for (const pt of D.PART_TYPES) o[pt.k] = lk[pt.k] || lo[pt.k]; return o; };
 game.applyLoadout = () => { if (!R) return; R.st = game.stats(loadout()); R.maxHp = R.st.hearts; R.hp = Math.min(R.hp, R.maxHp); game.refreshSkills(); };
 
 // 第 5 輪：技能（已解鎖節點 S.skillNodes）
@@ -61,14 +63,29 @@ game.nextStage = () => { const k = { score: R.score, hp: Math.min(R.maxHp, R.hp 
 const hpMul = () => 1 + (R.stage - 1) * 0.35;
 
 // ---------------- 產生敵人 ----------------
+let batchDy = 0, batchDelay = 0;   // 第 8 輪：同一波重複幾批時的位移
 function spawnEnemy(id, ex, ey, extra) {
-  const d = D.ENEMIES[id], img = A.enemy(id, d), sc = d.big ? 3 : SC;
-  const e = Object.assign({ id, d, img, sc, w: img.width * sc, h: img.height * sc, x: ex, y: ey, x0: ex, hp: d.elite ? Math.ceil(d.hp * D.ELITE_HP_MUL * D.TOUGH_MUL * hpMul()) : 1, age: 0, shot: d.shoot ? d.shoot * (0.5 + Math.random()) : 0, hit: 0, vx: 0, vy: d.sp }, extra || {});
+  const d = D.ENEMIES[id], img = A.enemy(id, d);
+  // 第 8 輪：大世界小怪原圖大小不一，縮放到約 28px 高（0.5 倍為一級）
+  const sc = d.kind === 'px' ? Math.max(1, Math.min(2, Math.round(28 / Math.max(img.width, img.height) * 2) / 2)) : d.big ? 3 : SC;
+  if (extra && extra.dive) extra.delay = (extra.delay || 0) + batchDelay; else ey += batchDy;
+  const e = Object.assign({ id, d, img, sc, flip: Math.random() < 0.5, w: img.width * sc, h: img.height * sc, x: ex, y: ey, x0: ex, hp: d.elite ? Math.ceil(d.hp * D.ELITE_HP_MUL * D.TOUGH_MUL * hpMul()) : 1, age: 0, shot: d.shoot ? d.shoot * (0.5 + Math.random()) : 0, hit: 0, vx: 0, vy: d.sp }, extra || {});
   R.enemies.push(e);
 }
+const pick = a => a[Math.floor(Math.random() * a.length)];
+// 第 8 輪：60% 是該關地形的《貓狗裝盔甲》大世界小怪、40% 是原本的盔甲貓狗；同一隊形重複 D.SPAWN_MUL 批
 function spawnWave() {
-  const list = D.WAVES.filter(w => !w.from || R.stage >= w.from), w = list[Math.floor(Math.random() * list.length)];
-  const n = w.n + Math.floor((R.stage - 1) / 2);
+  let w;
+  if (Math.random() < D.WORLD_WAVE) w = { e: pick(D.STAGE_MOBS[(R.stage - 1) % D.STAGE_MOBS.length]), n: 4, form: pick(D.WORLD_FORMS) };
+  else w = pick(D.WAVES.filter(q => !q.from || R.stage >= q.from));
+  const n = Math.min(w.form === 'center' ? 1 : 9, w.n + Math.floor((R.stage - 1) / 2));
+  for (let r = 0; r < D.SPAWN_MUL; r++) {
+    batchDy = -r * 64; batchDelay = r * 0.9;
+    spawnFormation(w, n);
+  }
+  batchDy = 0; batchDelay = 0;
+}
+function spawnFormation(w, n) {
   for (let i = 0; i < n; i++) {
     if (w.form === 'line') spawnEnemy(w.e, 24 + i * (W - 48) / Math.max(1, n - 1), -20 - (i % 2) * 14);
     else if (w.form === 'v') spawnEnemy(w.e, W / 2 + (i - (n - 1) / 2) * 28, -20 - Math.abs(i - (n - 1) / 2) * 22);
@@ -359,7 +376,8 @@ game.step = dt => {
       if (e.age < e.delay) return;
       if (!e.locked) { e.locked = 1; const a = Math.atan2(p.y - e.y, p.x - e.x); e.vx = Math.cos(a) * e.d.sp; e.vy = Math.sin(a) * e.d.sp; }
       e.x += e.vx * dt; e.y += e.vy * dt;
-    } else if (e.d.move === 'zig') { e.y += e.vy * dt; e.x = e.x0 + Math.sin(e.age * 2.2) * 34; }
+    } else if (e.d.move === 'zig') { e.y += e.vy * dt; e.x = e.x0 + Math.sin(e.age * 2.2) * 34; e.flip = Math.cos(e.age * 2.2) < 0; }
+    else if (e.d.move === 'hop') e.y += e.vy * dt * (0.3 + 1.4 * Math.abs(Math.sin(e.age * 3.5)));   // 第 8 輪：蛙、沙蟲、章魚一跳一跳
     else e.y += e.vy * dt;
     if (e.d.shoot && e.y > 0 && e.y < H * 0.7) { e.shot -= dt; if (e.shot <= 0) { e.shot = e.d.shoot / (1 + (R.stage - 1) * 0.12); const a = aim(e.x, e.y); eShot(e.x, e.y + 8, a, 90 + R.stage * 6); if (e.d.big) { eShot(e.x, e.y + 8, a - 0.3, 90); eShot(e.x, e.y + 8, a + 0.3, 90); } } }
     if (!e.dead && hitBox(p, e.x, e.y, e.w * 0.7 + 6, e.h * 0.7 + 6)) { hurtPlayer(); if (!e.d.big) e.hp = 0, e.dead = 1, boom(e.x, e.y, e.d.pal.m, 10); }
@@ -478,7 +496,11 @@ function draw() {
   if (!R) { x.restore(); return; }
 
   R.drops.forEach(d => { const img = d.k === 'power' ? PBOX : HEART, bob = Math.sin(performance.now() / 150) * 1.5; x.drawImage(img, Math.round(d.x - img.width), Math.round(d.y - img.height + bob), img.width * 2, img.height * 2); });
-  R.enemies.forEach(e => { const img = e.hit > 0 ? A.flash(e.img, 'f_' + e.id) : e.img; x.drawImage(img, Math.round(e.x - e.w / 2), Math.round(e.y - e.h / 2), e.w, e.h); });
+  R.enemies.forEach(e => {
+    const img = e.hit > 0 ? A.flash(e.img, 'f_' + e.id) : e.img, ex = Math.round(e.x - e.w / 2), ey = Math.round(e.y - e.h / 2);
+    if (e.d.kind === 'px' && (e.dive ? e.vx < 0 : e.flip)) { x.save(); x.translate(ex + e.w, ey); x.scale(-1, 1); x.drawImage(img, 0, 0, e.w, e.h); x.restore(); }   // 大世界小怪原圖面向右，往左走就翻面
+    else x.drawImage(img, ex, ey, e.w, e.h);
+  });
   const bs = R.boss;
   if (bs && bs.hp > 0) {
     const img = bs.hit > 0 ? A.flash(bs.img, 'fb_' + bs.d.id) : bs.img;
@@ -493,13 +515,13 @@ function draw() {
   R.blasts.forEach(b => { if (!b.r) return; const k = 1 - b.life / b.max; x.globalAlpha = 0.6 * (1 - k); x.strokeStyle = '#ffe600'; x.lineWidth = 3; x.beginPath(); x.arc(b.x, b.y, b.r * (0.4 + 0.6 * k), 0, Math.PI * 2); x.stroke(); x.fillStyle = '#ff7a00'; x.globalAlpha = 0.25 * (1 - k); x.fill(); x.globalAlpha = 1; });
   const EB = D.EBULLET, pulse = Math.floor(performance.now() / 120) % 2;
   R.ebullets.forEach(b => { const bx = Math.round(b.x), by = Math.round(b.y); x.fillStyle = EB.edge; x.fillRect(bx - 4, by - 3, 8, 6); x.fillRect(bx - 3, by - 4, 6, 8); x.fillStyle = EB.fill; x.fillRect(bx - 3, by - 2, 6, 4); x.fillRect(bx - 2, by - 3, 4, 6); x.fillStyle = EB.core; x.fillRect(bx - 1 - pulse, by - 1, 2 + pulse, 2); });
-  const p = R.pl, plane = A.plane(loadout());
+  const p = R.pl, plane = A.plane(game.look());
   // 假飛機
   if (R.decoy) { const dc = R.decoy; x.globalAlpha = 0.85; x.drawImage(plane, Math.round(dc.x - 17), Math.round(dc.y - 15), 34, 30); x.globalAlpha = 1; for (let i = 0; i < SK.decoyHp; i++) { x.fillStyle = i < dc.hp ? '#7dff4f' : '#12002b'; x.fillRect(Math.round(dc.x) - 10 + i * 4, Math.round(dc.y) + 17, 3, 2); } }
   // 無人機
   R.drones.forEach(d => {
     const dx = Math.round(d.x), dy = Math.round(d.y);
-    if (d.slot === 'F') x.drawImage(A.flash(plane, 'fpl_' + Object.values(loadout()).join()), dx - 11, dy - 10, 22, 20);
+    if (d.slot === 'F') x.drawImage(A.flash(plane, 'fpl_' + Object.values(game.look()).join()), dx - 11, dy - 10, 22, 20);
     x.drawImage(plane, dx - 8, dy - 7, 17, 15);
     for (let i = 0; i < d.max; i++) { x.fillStyle = i < d.hp ? '#00e5ff' : '#12002b'; x.fillRect(dx - d.max + i * 2, dy + 9, 1, 2); }
   });

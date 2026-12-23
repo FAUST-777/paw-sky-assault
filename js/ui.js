@@ -16,6 +16,8 @@ function load() { try { S = JSON.parse(localStorage.getItem(D.SAVE_KEY)) || {}; 
   // 第 5 輪：技能節點；舊的預留技能欄位 skill1~3 換成三個主動技能
   S.skillNodes = Array.isArray(S.skillNodes) ? S.skillNodes : [];
   S.loadout.skills = S.loadout.skills.map((id, i) => /^skill\d$/.test(id) ? D.DEFAULT_LOADOUT.skills[i] : id);
+  // 第 8 輪：上次打到第幾關 S.lastStage、外觀 S.look（空＝跟裝備一樣）
+  S.lastStage = S.lastStage || S.maxStage; S.look = S.look || {};
   if (!Array.isArray(S.owned)) S.owned = Object.values(D.PARTS).flat().filter(p => p.price && p.need <= S.cleared).map(p => p.id);
   G.S = S; G.settings = S.settings; }
 const save = () => { try { localStorage.setItem(D.SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式存不了就算了 */ } };
@@ -56,13 +58,23 @@ function saveName() {
 // ---------------- 頂列／標題 ----------------
 function refreshTop() {
   $('#nameTxt').textContent = S.name || '—';
-  $('#bestTxt').textContent = S.best ? t('單局最高賺 {s}・最遠到第 {n} 關', { s: money(S.best), n: S.maxStage }) : '';
+  $('#bestTxt').textContent = S.best || S.maxStage > 1 ? t('上次打到第 {l} 關・最遠第 {n} 關・單局最高賺 {s}', { l: S.lastStage, n: S.maxStage, s: money(S.best) }) : '';
+  hintTick(true);
+}
+// 第 8 輪：還有沒學的技能、錢又夠學 10 招（剩不到 10 招就看剩幾招）→ 整備按鈕／技能分頁閃爍
+const skillLeft = () => D.TREES.reduce((a, tr) => a + tr.nodes.filter(nd => !S.skillNodes.includes(nd.id)).length, 0);
+const skillHint = () => { const left = skillLeft(); return left > 0 && S.money >= D.SKILL_COST * Math.min(D.SKILL_HINT_N, left); };
+ui.skillHint = skillHint;
+let lastHint = null;
+function hintTick(force) {
+  const h = skillHint(); if (h === lastHint && !force) return; lastHint = h;
+  document.querySelectorAll('[data-prep], [data-tab="skill"]').forEach(b => b.classList.toggle('blink', h));
 }
 let lastScore = -1, lastStage = -1, lastSave = 0;
 ui.hudTick = () => {
   const R = G.game.R;
   const sc = S.money, st = R ? R.stage : 1;   // 頂列顯示錢包台幣
-  if (sc !== lastScore) { $('#scoreTxt').textContent = money(sc); lastScore = sc; }
+  if (sc !== lastScore) { $('#scoreTxt').textContent = money(sc); lastScore = sc; hintTick(); }
   if (Date.now() - lastSave > 10000) { lastSave = Date.now(); save(); }
   if (st !== lastStage) { $('#stageTxt').textContent = 'STAGE ' + st; lastStage = st; }
   // 技能冷卻／能量
@@ -74,6 +86,7 @@ function skillbar() {
   $('#skillbar').innerHTML = `<button class="skill prep" data-prep><span class="ic">🔧</span><span>${t('整備')}</span></button><div class="energy"><span>⚡ ${t('能量')}</span><div class="bar"><i id="energyBar"></i></div></div>` +
     S.loadout.skills.map((sid, i) => { const d = skillDef(sid), lk = d && !S.skillNodes.includes(d.id); return d ? `<button class="skill${lk ? ' locked' : ''}" data-skill="${i}"><span class="key">${i + 1}</span><span class="ic">${d.i}</span><span>${lk ? t('未解鎖') : t(d.n)}</span><i class="cd" id="cd${i}"></i></button>`
       : `<button class="skill locked" data-skill="${i}"><span class="key">${i + 1}</span><span class="ic">＋</span><span>${t('空欄位')}</span></button>`; }).join('');
+  hintTick(true);
 }
 
 // ---------------- 第 3 輪：整備（組裝飛機＋技能配置）；第 4 輪：能力值面板＋商店分頁 ----------------
@@ -87,28 +100,35 @@ function statPanel(st) {
   return `<div class="pstats">${cells.map(([i, n, v]) => `<div>${i}${t(n)}<b>${v}</b></div>`).join('')}</div>`;
 }
 const partVal = (k, p) => k === 'nose' ? `${p.dmg}・${t('暴傷')}${p.critDmg}%` : k === 'body' ? '❤×' + p.hearts : k === 'wing' ? `${p.speed}・${t('攻速')}${p.atk}%` : `${p.dodge}%・${t('暴率')}${p.crit}%`;
+// 第 8 輪：商店併進組裝（點沒買的部件＝購買，要點兩次確認）；外觀分頁可以裝備 A、外觀用 B
+let armBuy = '';
 function prepModal() {
-  const lo = S.loadout, st = G.game.stats(lo), keep = $('#modalBody').scrollTop;
-  const tabs = `<div class="tabs"><button class="${prepTab === 'build' ? 'on' : ''}" data-tab="build">🔧 ${t('組裝')}</button><button class="${prepTab === 'skill' ? 'on' : ''}" data-tab="skill">✨ ${t('技能')}</button><button class="${prepTab === 'shop' ? 'on' : ''}" data-tab="shop">🛒 ${t('商店')}</button><span class="wallet">💰 ${money(S.money)}</span></div>`;
-  const build = `${D.PART_TYPES.map(pt => `<div class="sgroup"><div class="slabel">${pt.i} ${t(pt.n)} <span class="muted small">（${t('影響{s}', { s: t(pt.stat) })}）</span></div><div class="parts">${D.PARTS[pt.k].map(p => {
-      const own = partOwned(p), ok = partUnlocked(p);
-      return `<button class="part${lo[pt.k] === p.id ? ' on' : ''}" data-part="${pt.k}" data-pid="${p.id}"${own || ok ? '' : ' disabled'}><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}</span><em>${own ? partVal(pt.k, p) : ok ? '🛒 ' + money(p.price) : '🔒 ' + t('通過第 {n} 關', { n: p.need })}</em></button>`; }).join('')}</div></div>`).join('')}`;
+  const lo = S.loadout, st = G.game.stats(lo), keep = $('#modalBody').scrollTop, look = G.game.look(lo);
+  const tab = (k, i, n) => `<button class="${prepTab === k ? 'on' : ''}" data-tab="${k}">${i} ${t(n)}</button>`;
+  const tabs = `<div class="tabs">${tab('build', '🔧', '組裝')}${tab('look', '🎨', '外觀')}${tab('skill', '✨', '技能')}<span class="wallet">💰 ${money(S.money)}</span></div>`;
   const nextPw = S.powerLv + 1, pwCost = D.POWER_SHOP[nextPw];
-  const shop = `<p class="muted small">${t('打怪賺台幣，買下的部件會自動裝上。部件要先通過指定關卡才會上架。')}</p>
-    <div class="sgroup"><div class="slabel">🔫 ${t('子彈 Power 保底')} <span class="muted small">（${t('每關開局至少這個等級，被打中也不會掉到它以下')}）</span></div>
-      <div class="shoprow"><span>${t('目前保底')} <b>LV ${S.powerLv}</b>${pwCost ? ` → LV ${nextPw}` : ''}</span>${pwCost ? `<button class="primary" data-buypow${S.money < pwCost ? ' disabled' : ''}>${money(pwCost)}</button>` : `<em>${t('已滿級')}</em>`}</div></div>
-    ${D.PART_TYPES.map(pt => `<div class="sgroup"><div class="slabel">${pt.i} ${t(pt.n)}</div>${D.PARTS[pt.k].filter(p => p.price).map(p => {
-      const own = partOwned(p), ok = partUnlocked(p);
-      return `<div class="shoprow"><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}<small class="muted"> ${partVal(pt.k, p)}</small></span>${own ? `<em>✔ ${t('已擁有')}</em>` : ok ? `<button class="primary" data-buy="${pt.k}:${p.id}"${S.money < p.price ? ' disabled' : ''}>${money(p.price)}</button>` : `<em>🔒 ${t('通過第 {n} 關', { n: p.need })}</em>`}</div>`; }).join('')}</div>`).join('')}`;
+  const power = `<div class="sgroup"><div class="slabel">🔫 ${t('子彈 Power 保底')} <span class="muted small">（${t('每關開局至少這個等級，被打中也不會掉到它以下')}）</span></div>
+      <div class="shoprow"><span>${t('目前保底')} <b>LV ${S.powerLv}</b>${pwCost ? ` → LV ${nextPw}` : ''}</span>${pwCost ? `<button class="primary" data-buypow${S.money < pwCost ? ' disabled' : ''}>${money(pwCost)}</button>` : `<em>${t('已滿級')}</em>`}</div></div>`;
+  const build = `<p class="muted small">${t('點部件就裝上；還沒買的部件會顯示價格，點兩下直接購買並裝上。部件要先通過指定關卡才會上架。')}</p>${power}
+    ${D.PART_TYPES.map(pt => `<div class="sgroup"><div class="slabel">${pt.i} ${t(pt.n)} <span class="muted small">（${t('影響{s}', { s: t(pt.stat) })}）</span></div><div class="parts">${D.PARTS[pt.k].map(p => {
+      const own = partOwned(p), ok = partUnlocked(p), armed = armBuy === p.id, poor = !own && ok && S.money < p.price;
+      const label = own ? partVal(pt.k, p) : !ok ? '🔒 ' + t('通過第 {n} 關', { n: p.need }) : armed ? '❓ ' + t('再點一次購買') : '🛒 ' + money(p.price);
+      return `<button class="part${lo[pt.k] === p.id ? ' on' : ''}${own ? '' : ok ? ' buy' : ''}${armed ? ' armed' : ''}${poor ? ' poor' : ''}" data-part="${pt.k}" data-pid="${p.id}"${own || ok ? '' : ' disabled'} title="${esc(partVal(pt.k, p))}"><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}</span><em>${label}</em>${own ? '' : ok ? `<small>${partVal(pt.k, p)}</small>` : ''}</button>`; }).join('')}</div></div>`).join('')}`;
+  const lookTab = `<p class="muted small">${t('外觀只改飛機長相，不影響能力值（能力值看「組裝」裝備的部件）。買過的部件都可以拿來當外觀。')}</p>
+    <div class="wrow"><button data-lookreset>↺ ${t('全部跟裝備一樣')}</button></div>
+    ${D.PART_TYPES.map(pt => `<div class="sgroup"><div class="slabel">${pt.i} ${t(pt.n)}${t('外觀')} <span class="muted small">（${t('裝備中：{p}', { p: t(D.PARTS[pt.k].find(q => q.id === lo[pt.k]).n) })}）</span></div><div class="parts">
+      <button class="part${!S.look[pt.k] ? ' on' : ''}" data-look="${pt.k}" data-pid=""><canvas data-pv="${pt.k}:${lo[pt.k]}"></canvas><span>${t('跟裝備一樣')}</span><em>${t('預設')}</em></button>
+      ${D.PARTS[pt.k].filter(partOwned).map(p => `<button class="part${S.look[pt.k] === p.id ? ' on' : ''}" data-look="${pt.k}" data-pid="${p.id}"><canvas data-pv="${pt.k}:${p.id}"></canvas><span>${t(p.n)}</span><em>🎨</em></button>`).join('')}</div></div>`).join('')}`;
   modal(`<h2>🔧 ${t('整備')}</h2>
-    <div class="prev"><canvas id="prepCv"></canvas></div>
-    ${statPanel(st)}${tabs}${prepTab === 'shop' ? shop : prepTab === 'skill' ? skillTab() : build}
+    <div class="prev"><canvas id="prepCv"></canvas>${D.PART_TYPES.some(pt => look[pt.k] !== lo[pt.k]) ? `<span class="muted small">🎨 ${t('外觀與裝備不同')}</span>` : ''}</div>
+    ${statPanel(st)}${tabs}${prepTab === 'look' ? lookTab : prepTab === 'skill' ? skillTab() : build}
     <div class="brow"><button class="primary" data-prepdone>✔ ${t('完成')}</button></div>`);
   $('#modalBody').scrollTop = keep;
-  const preview = $('#prepCv'), plane = G.A.plane(lo);
+  const preview = $('#prepCv'), plane = G.A.plane(look);
   preview.width = plane.width; preview.height = plane.height;
   preview.getContext('2d').drawImage(plane, 0, 0);
   document.querySelectorAll('[data-pv]').forEach(c => { const [k, id] = c.dataset.pv.split(':'), img = G.A.part(k, id); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0); });
+  hintTick(true);
 }
 // 第 5 輪：技能分頁（三條體系，每個 NT$7 解鎖，免費重置退回台幣）
 function skillTab() {
@@ -142,7 +162,7 @@ function buyPower() {
   const R = G.game.R; if (R) R.power = Math.max(R.power, S.powerLv);
   ui.toast(t('子彈 Power 保底升到 LV {n}', { n: S.powerLv }), 'good'); prepModal();
 }
-function prepDone() { prepTab = 'build'; save(); skillbar(); G.game.applyLoadout(); closeModal(); }
+function prepDone() { prepTab = 'build'; armBuy = ''; save(); skillbar(); G.game.applyLoadout(); closeModal(); }
 function drawLogo() {
   const c = $('#logoCv'), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
   const cat = G.A.enemy('catSoldier', D.ENEMIES.catSoldier), dog = G.A.enemy('dogSoldier', D.ENEMIES.dogSoldier), sh = G.A.ship();
@@ -152,8 +172,20 @@ function drawLogo() {
 // ---------------- 開局／結束 ----------------
 function startGame(stage) {
   if (!S.name) { nameModal(true); return; }
-  $('#title').hidden = true; hideModal(); S.plays++; save();
-  G.game.start(stage || 1);
+  $('#title').hidden = true; hideModal(); S.plays++;
+  G.game.start(stage || 1); markStage(stage || 1);
+}
+// 第 8 輪：記錄上次打到第幾關、最遠到第幾關（進到該關就算）
+function markStage(n) { S.lastStage = n; S.maxStage = Math.max(S.maxStage, n); save(); refreshTop(); }
+function goNext() { hideModal(); G.game.nextStage(); markStage(G.game.R.stage); }
+// 第 8 輪：選關（1～最遠到過的關卡）
+function stageModal() {
+  const max = S.maxStage, bossN = n => t(D.BOSSES[(n - 1) % D.BOSSES.length].n);
+  modal(`<h2>🗺 ${t('選擇關卡')}</h2>
+    <p class="muted small">${t('上次打到第 {l} 關，最遠到過第 {n} 關。可以從第 1 關到最遠的關卡任選一關開始。', { l: S.lastStage, n: max })}</p>
+    <div class="brow"><button class="primary" data-stage="${S.lastStage}">▶ ${t('從上次第 {n} 關', { n: S.lastStage })}</button>${max !== S.lastStage ? `<button class="primary" data-stage="${max}">⏭ ${t('從最遠第 {n} 關', { n: max })}</button>` : ''}</div>
+    <div class="stages">${Array.from({ length: max }, (_, i) => i + 1).map(n => `<button class="stg${n === S.lastStage ? ' last' : ''}" data-stage="${n}"><b>${n}</b><small>${bossN(n)}</small>${n <= S.cleared ? '<i>✔</i>' : ''}</button>`).join('')}</div>
+    <div class="brow"><button data-close>${t('取消')}</button></div>`);
 }
 function record() {
   const R = G.game.R; if (!R) return false;
@@ -180,7 +212,7 @@ ui.stageClear = () => {
   let left = D.CLEAR_COUNTDOWN;
   stopCountdown(); cdTimer = setInterval(() => {
     left--; const el = $('#cdNum'); if (el) el.textContent = `(${left})`;
-    if (left <= 0) { stopCountdown(); if ($('#cdNum')) { hideModal(); G.game.nextStage(); } }
+    if (left <= 0) { stopCountdown(); if ($('#cdNum')) goNext(); }
   }, 1000);
 };
 let cdTimer = 0;
@@ -216,14 +248,24 @@ let hardArm = 0;
 document.addEventListener('click', e => {
   const q = s => e.target.closest(s);
   if (cdTimer && e.target.closest('#modal button, #skillbar button, #topbar button')) stopCountdown();
-  if (q('[data-start]')) return startGame(1);
+  if (q('[data-start]')) return S.name && S.maxStage > 1 ? stageModal() : startGame(1);
+  const sg = q('[data-stage]'); if (sg) return startGame(+sg.dataset.stage);
+  const lk = q('[data-look]'); if (lk) { if (lk.dataset.pid) S.look[lk.dataset.look] = lk.dataset.pid; else delete S.look[lk.dataset.look]; save(); return prepModal(); }
+  if (q('[data-lookreset]')) { S.look = {}; save(); return prepModal(); }
   if (q('[data-namesave]')) return saveName();
   const tb = q('[data-tab]'); if (tb) { prepTab = tb.dataset.tab; return prepModal(); }
   const by = q('[data-buy]'); if (by) { if (by.disabled) return; const [k, id] = by.dataset.buy.split(':'); return buyPart(k, id); }
   if (q('[data-buypow]')) return buyPower();
   const sb = q('[data-sk]'); if (sb) { if (sb.disabled) return; return buySkill(sb.dataset.sk); }
   if (q('[data-skreset]')) return resetSkills();
-  const pb = q('[data-part]'); if (pb) { if (pb.disabled) return; const pp = D.PARTS[pb.dataset.part].find(p => p.id === pb.dataset.pid); if (!partOwned(pp)) { prepTab = 'shop'; return prepModal(); } S.loadout[pb.dataset.part] = pb.dataset.pid; save(); return prepModal(); }
+  const pb = q('[data-part]'); if (pb) {
+    if (pb.disabled) return; const pp = D.PARTS[pb.dataset.part].find(p => p.id === pb.dataset.pid);
+    if (!partOwned(pp)) {   // 第 8 輪：直接在組裝頁購買（點第二次確認）
+      if (S.money < pp.price) { armBuy = ''; ui.toast(t('台幣不夠，還差 {m}', { m: money(pp.price - S.money) }), 'bad'); return prepModal(); }
+      if (armBuy !== pp.id) { armBuy = pp.id; return prepModal(); }
+      armBuy = ''; return buyPart(pb.dataset.part, pp.id);
+    }
+    armBuy = ''; S.loadout[pb.dataset.part] = pb.dataset.pid; save(); G.game.applyLoadout(); return prepModal(); }
   if (q('[data-prepdone]')) return prepDone();
   if (q('[data-prep]')) return prepModal();
   if (q('[data-close]')) return closeModal();
@@ -233,7 +275,7 @@ document.addEventListener('click', e => {
   if (q('[data-rename]')) return nameModal(false);
   if (q('[data-retry]')) return startGame(1);
   if (q('[data-continue]')) { const st = G.game.R.stage; return startGame(st); }
-  if (q('[data-next]')) { hideModal(); G.game.nextStage(); return; }
+  if (q('[data-next]')) return goNext();
   if (q('[data-totitle]')) { hideModal(); record(); G.game.start(1); G.paused = true; $('#title').hidden = false; return; }
   const sk = q('[data-skill]'); if (sk) { G.game.R && $('#title').hidden ? G.game.useSkill(+sk.dataset.skill) : ui.toast(t('出擊中才能施放技能')); return; }
   if (q('[data-secret]')) {

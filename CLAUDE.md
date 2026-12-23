@@ -19,3 +19,4 @@
 - 畫布內部解析度＝240×400 × K（2～5，依顯示大小，game.js `fit()`），draw 開頭 `setTransform(K)`，邏輯座標不變；文字才會銳利。
 - 神秘模式密碼 `D.SECRET_CODE`。
 - 第 4 輪：背景＝`js/terrain.js`（地面借《貓狗裝盔甲》地表配色 `D.BIOMES`，每關依 Boss 區域 `D.STAGE_BIOME`，上方柔和天空漸層＋雲）。敵方子彈一律 `D.EBULLET` 洋紅，地形／粒子／掉落物不要用這個色系。分數＝台幣（`S.money` 錢包，`R.score` 本局），整備有「商店」分頁：部件 `price`（`need` 到了才上架，`S.owned`）、子彈 Power 保底 `S.powerLv`（`D.POWER_SHOP`）。部件副能力：機頭 critDmg、翅膀 atk 攻速、尾翼 crit 暴率。
+- 第 8 輪：小怪除了盔甲貓狗，還有《貓狗裝盔甲》大世界 29 種小怪（`js/mob-pixels.js`＝`G.MOB_PIXELS`，那邊 `G.A.mob(id,0)` 輸出；**不要放比武大會的怪**），`D.ENEMIES` 裡 `kind: 'px'`，每關名單 `D.STAGE_MOBS`，每波重複 `D.SPAWN_MUL` 批。整備只有組裝（含購買、Power 保底）／外觀／技能三頁，沒有獨立商店。外觀 `S.look`（`G.game.look()`），能力值只看 `S.loadout`。選關：`S.lastStage`／`S.maxStage`。部件每部位 10 組（第 8 輪新增 n5~n10 等，配色在 art.js）。技能可學提示 `.blink`（`D.SKILL_HINT_N`）。

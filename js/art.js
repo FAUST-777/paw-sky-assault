@@ -75,7 +75,15 @@ A.flash = (src, key) => {
   const x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
   return (cache[key] = c);
 };
-A.enemy = (id, def) => A.sprite(def.kind === 'dog' ? A.DOG : A.CAT, def.pal, 'en_' + id);
+A.enemy = (id, def) => def.kind === 'px' ? A.mob(id) : A.sprite(def.kind === 'dog' ? A.DOG : A.CAT, def.pal, 'en_' + id);
+// 第 8 輪：《貓狗裝盔甲》大世界小怪 G.MOB_PIXELS[id] = [寬, 高, base64 RGBA]（原圖面向右）
+A.mob = id => {
+  const key = 'mob_' + id; if (cache[key]) return cache[key];
+  const [w, h, raw] = G.MOB_PIXELS[id];
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  c.getContext('2d').putImageData(new ImageData(Uint8ClampedArray.from(atob(raw), ch => ch.charCodeAt(0)), w, h), 0, 0);
+  return (cache[key] = c);
+};
 A.ship = () => A.sprite(A.SHIP, null, 'ship');
 
 // 飛機部件依配件 id 對應美術。每張圖只畫左半，套用時沿機身中線鏡像。
@@ -86,6 +94,14 @@ const PHANTOM = { k: '#121827', d: '#333b37', a: '#69724c', s: '#9a9d75', l: '#e
 const RAPTOR = { k: '#0e1728', d: '#38475e', a: '#647690', s: '#93a8be', l: '#d2e0eb',
   b: '#26354b', v: '#6eb4c6', y: '#bc680f', j: '#ffbf35', e: '#ffe08a' };
 const RAPTOR_ARMORED = { ...RAPTOR, d: '#303b53', a: '#516181', s: '#8199b7', l: '#bdd1e3', v: '#57b9cf' };
+
+// 第 8 輪新配色
+const SPIT = { k: '#141a14', d: '#3d4a2c', a: '#5f6e3c', s: '#8a7a4a', l: '#c9c08a', b: '#1f3c8c', r: '#d03030', w: '#f0f0f0', c: '#8fd8e8' };
+const RACER = { k: '#1a1420', d: '#8a8f9a', a: '#c4c8d0', s: '#e6e9ee', l: '#ffffff', r: '#e8303a', o: '#ff8a20', c: '#3ad0ff', y: '#ffd23a' };
+const HOG = { k: '#151a1e', d: '#4a5258', a: '#6d777e', s: '#939da3', l: '#c3cbcf', g: '#2a2e30', c: '#5fb0c8', w: '#e8ecee' };
+const BIRD = { k: '#05050a', d: '#16161e', a: '#262634', s: '#3a3a4e', l: '#5a5a78', r: '#d02030', w: '#c8c8e0', c: '#40e0ff', o: '#ff8a20' };
+const FLANK = { k: '#0f1a2a', d: '#3a5a7a', a: '#5a86ad', s: '#8cb4d4', l: '#d4e6f4', b: '#24405e', c: '#ffd23a', r: '#e8303a', w: '#ffffff' };
+const NEO = { k: '#14002b', d: '#3a1a6e', a: '#6a2ad8', s: '#a070ff', l: '#e6dcff', c: '#00f0ff', y: '#ffe600', w: '#ffffff' };
 
 const PART_ART = {
   // P-51D Mustang：黃鼻螺旋槳、銀色直翼與紅色機尾
@@ -169,6 +185,125 @@ const PART_ART = {
   t4: [RAPTOR_ARMORED, [
     '........klsd', '.......klasd', '......ksadda', '.....ksadkdd', '....kladdkdk',
     '...klasdkvdk', '...ksadkdsdk', '....kak.kddk', '.....kk.kkkk',
+  ]],
+  // ── 第 8 輪：每個部位再 6 組 ──
+  // 噴火：橄欖綠迷彩、紅尖螺旋槳、橢圓翼
+  n5: [SPIT, [
+    '.......k', '......kr', '......kr', '.kkkkkkr', 'kdddddkr', '.kkkkkka',
+    '......ka', '.....kda', '.....kas', '.....kal', '.....kas',
+  ]],
+  b5: [SPIT, [
+    '....kas', '....kal', '....kcc', '....kcw', '....kcc', '....kda',
+    '...kdab', '...kdbw', '...kdbr', '...kdab', '....kda', '....kda',
+    '.....kd', '.....kd', '.....ka', '.....kr', '......r',
+  ]],
+  w5: [SPIT, [
+    '', '', '.......kkkkkkkkkk', '....kkkllllssssak', '..kklllssssaaaaak',
+    '.klssssaaddaaaaak', 'klsssaaadddaaaaak', 'kssaaaddbbrbdaaak', '.kaaadddbwbddaaak',
+    '..kkaddddddddakk.', '....kkkkkkkkkk...',
+  ]],
+  t5: [SPIT, [
+    '..........kd', '.........kdr', '......kkkadr', '...kkllsaadr', '..klssaaaddr',
+    '..kaaadddddr', '...kkkkkkkkr', '..........kr', '...........k',
+  ]],
+
+  // 競速：白底紅條紋、長尖鼻
+  n6: [RACER, [
+    '.......k', '.......k', '......kl', '......kr', '......kl', '.....ksr',
+    '.....ksl', '.....kar', '....ksal', '....kaas', '....kdas',
+  ]],
+  b6: [RACER, [
+    '....kas', '...kaas', '...kacc', '...kccl', '...kccc', '...kaas',
+    '...krrr', '...kaas', '...klls', '...krrr', '...kaas', '....kas',
+    '....kas', '....krr', '.....ka', '.....ko', '......y',
+  ]],
+  w6: [RACER, [
+    '', '', '', '', '..............kkk', '...........kkklsk', '........kkklssaak',
+    '.....kkklssaaaaak', '..kkklssaaaaaaaak', 'krrlssaaaaaaaddak', 'krrsaaaaadddddddk',
+    '.kkkkkkkkkkkkkkk.',
+  ]],
+  t6: [RACER, [
+    '.........kak', '........kras', '.......krsas', '......krsaas', '....kkrsaaas',
+    '..kkrsaaaads', '.krrkkkkkkks', '..........ko', '...........k',
+  ]],
+
+  // 疣豬：灰色裝甲、加特林機砲、粗直翼、雙發動機
+  n7: [HOG, [
+    '.....k.k', '.....kgk', '.....kgk', '.....kgk', '....kdgd', '....kaaa',
+    '....ksaa', '....klss', '....ksaa', '....kaaa', '....kdaa',
+  ]],
+  b7: [HOG, [
+    '...kaas', '...kaas', '...kacc', '...kccw', '...kccc', '...kdaa',
+    '..kdaas', '..kdaas', '..kdaas', '..kdaas', '..kdaas', '...kdaa',
+    '...kdaa', '.kgkdaa', 'kgggkda', 'kgggkda', '.kgk.kd',
+  ]],
+  w7: [HOG, [
+    '', '', '', 'kkkkkkkkkkkkkkkkk', 'klllllssssssssaak', 'kssssssaaaaaaaaak',
+    'kaaaaaaaaaaaaaaak', 'kdaaddaaddaaddaak', 'kkkkkkkkkkkkkkkkk',
+  ]],
+  t7: [HOG, [
+    '............', '..kk........', '..kak.......', 'kkkakkkkkkkk', 'klsaaasssaas',
+    'kdaaaaaaaaaa', 'kkkakkkkkkkk', '..kak.......', '...k........',
+  ]],
+
+  // 黑鳥：全黑長機身、三角翼、斜雙尾
+  n8: [BIRD, [
+    '.......k', '......kl', '......ks', '......ka', '.....kla', '.....ksa',
+    '....klaa', '....ksad', '...klaad', '...ksaad', '..klaadd',
+  ]],
+  b8: [BIRD, [
+    '..ksaad', '.klaacd', '.ksaccw', 'klaaccc', 'ksaadad', 'kaadaad',
+    'kaddaad', 'kaddrad', 'kadaaad', 'kaddaad', '.kadaad', '.kadaad',
+    '..kdaad', '..kdaad', '...kdad', '...kood', '....oo.',
+  ]],
+  w8: [BIRD, [
+    '', '', '', '................k', '..............kla', '............klsak',
+    '..........klsaaak', '........klsaadaak', '......klsaaddaaak', '....klsaadddaaaak',
+    '..klsaaddddaaaaak', 'klsaaaaaaaaaaaaak', 'kkkkkkkkkkkkkkkkk',
+  ]],
+  t8: [BIRD, [
+    '............', '........kl..', '.......klsk.', '......klsak.', '.....kksadk.',
+    '.....kaaadk.', '......kkkk..', '............', '............',
+  ]],
+
+  // 側衛：藍灰迷彩、切角翼掛飛彈、雙垂尾
+  n9: [FLANK, [
+    '.......k', '.......l', '......kl', '......ks', '......ks', '.....kas',
+    '.....kab', '.....kac', '....kacc', '....kacw', '....kacc',
+  ]],
+  b9: [FLANK, [
+    '...kdac', '..kdaab', '.kdaasa', 'kddaasa', 'kdaaaba', 'kaaabaa',
+    'kaabaas', 'kaabaas', 'kdaaaas', 'kdaabas', '.kdaaas', '.kdaaas',
+    '..kdaas', '..kdbbk', '..kbbbk', '..kdddk', '...kkk.',
+  ]],
+  w9: [FLANK, [
+    '', '', '', '', '.........kkkkkkkk', '........klsaaaaak', '......kklsabaaaak',
+    '.....klsaabbaaaak', '....klsaaaabaaaak', '...klsaabaaaaaaak', '.krlsaaaaaaaaaadk',
+    '.kwkkkkkkkkkkkkk.', '.krk.............',
+  ]],
+  t9: [FLANK, [
+    '.......k....', '......kak...', '......kak...', '..kkkkkakkkk', '.klssakasaaa',
+    'kdaaaakaaaaa', 'kkkkkkkakkkk', '.......k....', '............',
+  ]],
+
+  // 星辰：紫色未來機、青色光條、前掠翼
+  n10: [NEO, [
+    '.......c', '......kc', '......kl', '.....kls', '.....ksa', '....ksad',
+    '....kaay', '...kcady', '...ksddy', '..kcsady', '..ksaady',
+  ]],
+  b10: [NEO, [
+    '..kcsay', '.kssddc', '.kadccw', 'kcadccc', 'ksaddcd', 'kaddady',
+    'kdaddad', 'kcddaay', 'kaddady', 'kdadaad', '.kcddad', '.kaddad',
+    '..kcdad', '..kaddc', '...kdcc', '...kccc', '....cc.',
+  ]],
+  w10: [NEO, [
+    '', '', '', '', '', 'kc...............', 'kck..............', 'kask.............',
+    '.klsakk..........', '.kdsaaakkk.......', '..kdssaaaakkkkkkk', '..kddsssaaaaaaaak',
+    '...kdddddddsssaak', '....kkkkkkkkkkkkk',
+  ]],
+  t10: [NEO, [
+    '.........kcc', '........kcsa', '.......kcsad', '......kcsadd', '.....kcsaddd',
+    '....kcsadddy', '....kkkkkkky', '...........c', '............',
   ]],
 };
 

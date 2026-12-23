@@ -25,24 +25,52 @@ D.PARTS = {
     { id: 'n2', critDmg: 165, price: 8000, n: '尖刺機頭', dmg: 14, need: 1 },
     { id: 'n3', critDmg: 180, price: 30000, n: '雙管機頭', dmg: 18, need: 3 },
     { id: 'n4', critDmg: 200, price: 90000, n: '巨砲機頭', dmg: 24, need: 6 },
+    // 第 8 輪：每個部位再 6 組
+    { id: 'n5', critDmg: 210, price: 160000, n: '紅尖螺旋槳', dmg: 28, need: 8 },
+    { id: 'n6', critDmg: 220, price: 260000, n: '競速尖錐', dmg: 32, need: 10 },
+    { id: 'n7', critDmg: 230, price: 420000, n: '加特林機頭', dmg: 37, need: 12 },
+    { id: 'n8', critDmg: 240, price: 680000, n: '黑鳥長鼻', dmg: 42, need: 14 },
+    { id: 'n9', critDmg: 250, price: 1100000, n: '側衛雷達罩', dmg: 48, need: 17 },
+    { id: 'n10', critDmg: 270, price: 1800000, n: '星辰光錐', dmg: 55, need: 20 },
   ],
   body: [
     { id: 'b1', price: 0, n: '輕型機身', hearts: 3, need: 0 },
     { id: 'b2', price: 8000, n: '標準機身', hearts: 4, need: 1 },
     { id: 'b3', price: 30000, n: '裝甲機身', hearts: 5, need: 3 },
     { id: 'b4', price: 90000, n: '要塞機身', hearts: 6, need: 6 },
+    // 第 8 輪：每個部位再 6 組
+    { id: 'b5', price: 160000, n: '噴火機身', hearts: 7, need: 8 },
+    { id: 'b6', price: 260000, n: '競速機身', hearts: 7, need: 10 },
+    { id: 'b7', price: 420000, n: '疣豬裝甲', hearts: 8, need: 12 },
+    { id: 'b8', price: 680000, n: '黑鳥機身', hearts: 8, need: 14 },
+    { id: 'b9', price: 1100000, n: '側衛機身', hearts: 9, need: 17 },
+    { id: 'b10', price: 1800000, n: '星辰機身', hearts: 10, need: 20 },
   ],
   wing: [
     { id: 'w1', atk: 100, price: 0, n: '直翼', speed: 120, need: 0 },
     { id: 'w2', atk: 110, price: 8000, n: '後掠翼', speed: 150, need: 1 },
     { id: 'w3', atk: 125, price: 30000, n: '三角翼', speed: 180, need: 3 },
     { id: 'w4', atk: 140, price: 90000, n: '噴射翼', speed: 210, need: 6 },
+    // 第 8 輪：每個部位再 6 組
+    { id: 'w5', atk: 150, price: 160000, n: '橢圓翼', speed: 220, need: 8 },
+    { id: 'w6', atk: 160, price: 260000, n: '競速後掠翼', speed: 230, need: 10 },
+    { id: 'w7', atk: 170, price: 420000, n: '疣豬直翼', speed: 240, need: 12 },
+    { id: 'w8', atk: 180, price: 680000, n: '黑鳥三角翼', speed: 250, need: 14 },
+    { id: 'w9', atk: 190, price: 1100000, n: '側衛切角翼', speed: 260, need: 17 },
+    { id: 'w10', atk: 205, price: 1800000, n: '前掠星翼', speed: 275, need: 20 },
   ],
   tail: [
     { id: 't1', crit: 5, price: 0, n: '標準尾翼', dodge: 1, need: 0 },
     { id: 't2', crit: 10, price: 8000, n: 'V型尾翼', dodge: 10, need: 1 },
     { id: 't3', crit: 15, price: 30000, n: '雙垂尾', dodge: 25, need: 3 },
     { id: 't4', crit: 20, price: 90000, n: '幻影尾翼', dodge: 50, need: 6 },
+    // 第 8 輪：每個部位再 6 組
+    { id: 't5', crit: 25, price: 160000, n: '橢圓尾翼', dodge: 30, need: 8 },
+    { id: 't6', crit: 30, price: 260000, n: '競速尾翼', dodge: 35, need: 10 },
+    { id: 't7', crit: 35, price: 420000, n: '雙垂直尾', dodge: 40, need: 12 },
+    { id: 't8', crit: 40, price: 680000, n: '黑鳥斜尾', dodge: 45, need: 14 },
+    { id: 't9', crit: 45, price: 1100000, n: '側衛雙尾', dodge: 50, need: 17 },
+    { id: 't10', crit: 50, price: 1800000, n: '星辰尾翼', dodge: 50, need: 20 },
   ],
 };
 // 第 4 輪：部件加上副能力（機頭 critDmg 暴傷%、翅膀 atk 攻速%、尾翼 crit 暴率%）與 price 商店售價（台幣），need 關卡到了才能買
@@ -66,6 +94,61 @@ D.ENEMIES = {
   catDiver:   { n: '俯衝貓忍', kind: 'cat', hp: 2, sp: 120, score: 150, pal: { m: '#7dff4f', l: '#d4ffbd', f: '#666' }, move: 'dive', shoot: 0 },
   shibaTank:  { n: '重甲柴犬', kind: 'dog', hp: 14, elite: true, sp: 28, score: 400, pal: { m: '#ffd000', l: '#fff3a0', f: '#e8913a' }, move: 'down', shoot: 1.6, big: true },
 };
+
+// 第 8 輪：《貓狗裝盔甲》大世界的小怪（像素圖 js/mob-pixels.js，不含比武大會的怪）。kind 'px'＝用那邊的圖；col＝爆炸粒子色
+//   一樣一發就死；fly 飛行怪左右擺動、ranged 遠程怪會射擊（子彈還是統一洋紅）
+const WM = (n, col, o) => Object.assign({ n, kind: 'px', hp: 1, sp: 50, score: 110, pal: { m: col }, move: 'down', shoot: 0 }, o || {});
+Object.assign(D.ENEMIES, {
+  slime: WM('黏黏史萊姆', '#64c356', { sp: 42 }),
+  shroom: WM('毒蘑菇', '#e08879', { sp: 40 }),
+  goblin: WM('抓貓哥布林', '#a39556', { sp: 62 }),
+  crow: WM('黑烏鴉', '#8a6a4a', { sp: 85, move: 'zig' }),
+  wolf: WM('黑影狼', '#7a6a99', { sp: 78 }),
+  ghost: WM('森林幽靈', '#b3e1e8', { sp: 40, move: 'zig', shoot: 2.8 }),
+  frog: WM('沼澤毒蛙', '#729f4f', { sp: 55, move: 'hop' }),
+  bog: WM('爛泥怪', '#8d6e63', { sp: 32, shoot: 3 }),
+  zombie: WM('腐爛殭屍', '#8a9268', { sp: 34 }),
+  skeleton: WM('骷髏戰士', '#cfcac4', { sp: 52 }),
+  worm: WM('沙蟲', '#c18d59', { sp: 46, move: 'hop' }),
+  antlion: WM('蟻獅', '#a0805a', { sp: 70 }),
+  drone: WM('偵察無人機', '#8fa0ac', { sp: 70, move: 'zig', shoot: 2.4 }),
+  robot: WM('廢墟機器人', '#8a9aa3', { sp: 34 }),
+  rspider: WM('機械蜘蛛', '#7f99a6', { sp: 80 }),
+  magma: WM('熔岩史萊姆', '#ff8a2a', { sp: 40 }),
+  imp: WM('火焰小惡魔', '#ff9100', { sp: 60, move: 'zig', shoot: 2.6 }),
+  salamander: WM('火蜥蜴', '#ef6a39', { sp: 72 }),
+  yukionna: WM('雪女', '#b3e5fc', { sp: 38, move: 'zig', shoot: 2.8 }),
+  pjelly: WM('飄毒水母', '#c88ad0', { sp: 36, move: 'zig' }),
+  iceturtle: WM('冰烏龜', '#97c4d0', { sp: 28 }),
+  puffer: WM('愛穿羽絨外套的變種人', '#d58d52', { sp: 44 }),
+  octo: WM('章魚怪', '#eb6a8f', { sp: 48, move: 'hop' }),
+  ammo: WM('菊石怪', '#cba975', { sp: 42 }),
+  urchin: WM('刺刺海膽', '#8a6ad0', { sp: 36 }),
+  crabby: WM('寄居蟹', '#ec9e92', { sp: 58, move: 'zig' }),
+  rknight: WM('流浪騎士', '#a8a0a0', { sp: 46 }),
+  mosquito: WM('巨大蚊子', '#b06a6a', { sp: 90, move: 'zig' }),
+  maneater: WM('食人花', '#9ccc65', { sp: 30, shoot: 3 }),
+});
+// 每關的大世界小怪（依該關地形；第 15 關起重新輪）。全部 29 種都有出場
+D.STAGE_MOBS = [
+  ['slime', 'shroom', 'goblin', 'crabby'],
+  ['goblin', 'crow', 'wolf', 'shroom', 'urchin'],
+  ['wolf', 'ghost', 'crow', 'mosquito'],
+  ['frog', 'bog', 'ghost', 'octo'],
+  ['frog', 'bog', 'pjelly', 'maneater'],
+  ['worm', 'antlion', 'ammo', 'worm'],
+  ['frog', 'ghost', 'pjelly', 'octo', 'maneater'],
+  ['magma', 'imp', 'salamander'],
+  ['magma', 'imp', 'salamander', 'rknight'],
+  ['zombie', 'skeleton', 'ghost', 'rknight'],
+  ['magma', 'imp', 'yukionna', 'puffer'],
+  ['drone', 'robot', 'rspider'],
+  ['drone', 'robot', 'rspider', 'puffer', 'iceturtle'],
+  ['drone', 'robot', 'rspider', 'yukionna', 'mosquito'],
+];
+D.WORLD_WAVE = 0.6;      // 每波有 60% 是大世界小怪、40% 是原本的盔甲貓狗
+D.WORLD_FORMS = ['line', 'v', 'spread', 'side'];
+D.SPAWN_MUL = 3;         // 第 8 輪：每波同一隊形重複 3 批（小怪總數 ×3）
 
 // Boss 沿用《貓狗裝盔甲》的 14 隻王（像素圖在 js/boss-pixels.js，從 meowoof-knights 複製）
 //   依那款遊戲的等級順序輪替；col＝Boss 代表色（第 4 輪起子彈不用它，統一 D.EBULLET）；hp 會乘上關卡倍率
@@ -121,6 +204,7 @@ D.DROP = { power: 0.10, heart: 0.03 };
 // 第 5 輪：技能體系。三條體系各 7 個技能，每個 D.SKILL_COST 台幣解鎖、可免費重置（退回台幣），存 S.skillNodes。
 //   每條第 1 個是主動技能（放進 3 個欄位，按 1/2/3 施放），其餘是被動，解鎖就生效。傷害單位「顆」＝1 顆子彈的傷害（機頭傷害）。
 D.SKILL_COST = 7;
+D.SKILL_HINT_N = 10;     // 第 8 輪：還有沒學的技能、錢包又夠學 10 招（剩不到 10 招就看剩幾招）時，整備／技能分頁閃爍提示
 D.TREES = [
   { k: 'A', n: '飛彈快遞', i: '🚀', nodes: [
     { id: 'A1', n: '飛彈派對', active: true, desc: '無敵 2 秒／CD 20 秒：2 秒內往全畫面平均發射 10 顆飛彈大爆炸，高額傷害並清除敵人子彈' },

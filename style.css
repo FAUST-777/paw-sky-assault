@@ -77,3 +77,16 @@ a.donate{display:inline-block;background:#ff2e88;color:#fff;border:3px solid #12
 .tag{font-style:normal;font-size:10px;background:#ff7a00;color:#12002b;padding:1px 4px;margin-left:6px}
 .wrow button:disabled{opacity:.45;cursor:not-allowed}
 .tabs button{padding:6px 8px}
+/* 第 8 輪：組裝頁直接購買、外觀、選關、技能可學提示 */
+.part small{font-size:9px;color:#c9b8ff}
+.part.buy em{color:#ffe600}.part.poor em{color:#ff8a8a}
+.part.armed{border-color:#ff7a00;background:#5a2a00}.part.armed em{color:#fff}
+.prev{display:flex;flex-direction:column;align-items:center;gap:2px}
+.stages{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.stg{position:relative;display:flex;flex-direction:column;align-items:center;padding:6px 2px;background:#2a0066;color:#fff;border:3px solid #4b2d8f;box-shadow:2px 2px 0 #12002b}
+.stg b{font-size:16px;color:#ffe600}.stg small{font-size:9px;color:#c9b8ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.stg i{position:absolute;top:1px;right:3px;font-style:normal;font-size:10px;color:#7dff4f}
+.stg.last{border-color:#ffe600;background:#4a1a99}
+@keyframes hintBlink{0%,100%{box-shadow:0 0 0 0 rgba(255,230,0,.0),3px 3px 0 #000;filter:none}50%{box-shadow:0 0 12px 4px #ffe600,3px 3px 0 #000;filter:brightness(1.5)}}
+.blink{animation:hintBlink .8s steps(2,jump-none) infinite;position:relative}
+.blink::after{content:'!';position:absolute;top:-6px;right:-6px;width:14px;height:14px;line-height:14px;border-radius:50%;background:#ff3b3b;color:#fff;font-size:10px;font-weight:bold;text-align:center}
