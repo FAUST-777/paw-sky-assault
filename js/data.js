@@ -104,7 +104,7 @@ for (const type of D.PART_TYPES) {
 }
 // 第 12 輪：部件只影響速度／愛心／閃避，傷害、攻速、暴率、暴傷固定基礎值（D.BASE_STATS）。
 //   只有第 1～5 組有差別，第 6 組以後（含機型外觀部件）數值都等於第 5 組的最高值，純外觀。
-D.BASE_STATS = { dmg: 10, atk: 100, crit: 5, critDmg: 150 };
+D.BASE_STATS = { dmg: 5, atk: 100, crit: 5, critDmg: 150 };
 D.PART_TIERS = {
   nose: [{ speedUp: 0, dodgeUp: 0 }, { speedUp: 5, dodgeUp: 1 }, { speedUp: 10, dodgeUp: 2 }, { speedUp: 15, dodgeUp: 3 }, { speedUp: 20, dodgeUp: 5 }],
   body: [{ hearts: 3 }, { hearts: 4 }, { hearts: 5 }, { hearts: 6 }, { hearts: 7 }],
@@ -127,7 +127,7 @@ D.MONEY = 'NT$';
 D.POWER_SHOP = [0, 0, 6000, 20000, 50000, 120000];   // 索引＝保底等級，值＝升到這級的價格
 D.STAGE_LEN = 38;                 // 每關幾秒後出 Boss
 D.ELITE_HP_MUL = 10;
-D.TOUGH_MUL = 1.2;                 // 第 6 輪 ×6 → 第 12 輪降到 ×1.2（傷害不再隨部件成長）
+D.TOUGH_MUL = 0.6;                 // 第 6 輪 ×6 → 第 12 輪 ×1.2 → 第 13 輪基礎傷害 10→5，跟著減半維持擊殺時間
 D.STAGE_HP_STEP = 0.12;            // 第 12 輪：每關敵人血量 +12%（原本 +35%）
 D.CLEAR_COUNTDOWN = 5;             // 第 6 輪：過關畫面倒數幾秒自動進下一關
 
@@ -192,7 +192,10 @@ D.STAGE_MOBS = [
 ];
 D.WORLD_WAVE = 0.6;      // 每波有 60% 是大世界小怪、40% 是原本的盔甲貓狗
 D.WORLD_FORMS = ['line', 'v', 'spread', 'side'];
-D.SPAWN_MUL = 3;         // 第 8 輪：每波同一隊形重複 3 批（小怪總數 ×3）
+D.SPAWN_MUL = 9;         // 第 8 輪 3 批 → 第 13 輪 9 批（小怪總數再 ×3）
+D.BATCH_GAP = 40;        // 第 13 輪：每批往上錯開幾 px
+// 第 13 輪：小怪血量＝D.MOB_HP（1 發基礎子彈）×（1＋每 D.MOB_HP_EVERY 關 +1），最多 D.MOB_HP_MAX 發
+D.MOB_HP = 5; D.MOB_HP_EVERY = 3; D.MOB_HP_MAX = 5;
 
 // Boss 沿用《貓狗裝盔甲》的 14 隻王（像素圖在 js/boss-pixels.js，從 meowoof-knights 複製）
 //   依那款遊戲的等級順序輪替；col＝Boss 代表色（第 4 輪起子彈不用它，統一 D.EBULLET）；hp 會乘上關卡倍率
@@ -253,25 +256,25 @@ D.TREES = [
   { k: 'A', n: '飛彈快遞', i: '🚀', nodes: [
     { id: 'A1', n: '飛彈派對', active: true, desc: '無敵 2 秒／CD 20 秒：2 秒內發射 20 顆飛彈平均炸滿全場，每顆爆炸 1 顆子彈傷害並清除敵人子彈' },
     { id: 'A2', n: '自動飛彈倉', desc: '每 0.6 秒左右各發射 1 顆追蹤小飛彈（1 顆子彈傷害）' },
-    { id: 'A3', n: '飛彈寄生', desc: '任何方式殺死敵人，敵人原地散開 8 顆追蹤飛彈' },
+    { id: 'A3', n: '飛彈寄生', desc: '任何方式殺死敵人，敵人原地散開 3 顆追蹤飛彈' },
     { id: 'A4', n: '莽撞飛彈', desc: '所有飛彈飛行速度 +33%' },
     { id: 'A5', n: '飛彈特價', desc: '每 1 秒左右各丟出 5 顆高速飛彈往正前方（1 顆子彈傷害）' },
-    { id: 'A6', n: '懷孕飛彈', desc: '每 2 秒發出大飛彈，往前一小段後爆炸消除子彈，再 360 度噴出 10 顆追蹤飛彈（爆炸與小飛彈都是 1 顆子彈傷害）' },
+    { id: 'A6', n: '懷孕飛彈', desc: '每 2 秒發出大飛彈，往前一小段後爆炸消除子彈，再 360 度噴出 6 顆追蹤飛彈（爆炸與小飛彈都是 1 顆子彈傷害）' },
     { id: 'A7', n: '跨年飛彈', desc: '所有飛彈命中時額外小範圍爆炸（1 顆子彈傷害）' },
   ] },
   { k: 'B', n: '量子光線', i: '💠', nodes: [
     { id: 'B1', n: '量子光環', active: true, desc: '無敵 3 秒／CD 22 秒：3 秒內光環包圍飛機，光環傷害＝1 顆子彈' },
-    { id: 'B2', n: '量子力學', desc: '子彈變成紫色光束，打到敵人朝附近敵人折射，可反射 2 次，每多彈射一次傷害 -70%；Power 提升改成增加往前的光束、不再散開' },
-    { id: 'B3', n: '量子糾纏', desc: '紫光束打到螢幕邊緣也會反彈，反彈次數 +1' },
+    { id: 'B2', n: '量子力學', desc: '子彈變成紫色光束（不會折射反彈）；Power 提升改成增加往前的光束、不再散開' },
+    { id: 'B3', n: '量子糾纏', desc: '紫光束打到敵人會折射向附近敵人、碰到螢幕邊緣會反彈，可反射 2 次，每多彈射一次傷害 -70%' },
     { id: 'B4', n: '雙縫干涉', desc: '每次反射多 1 道紫光束，朝反射方向的反方向射出（額外光束傷害 -90%）' },
-    { id: 'B5', n: '量子穿隧', desc: '所有紫光束傷害 +1 顆子彈' },
-    { id: 'B6', n: '量化交易', desc: '每 1 秒左右各射出 1 道紫光束，飛一段後 90 度轉往上方' },
-    { id: 'B7', n: '薛丁格貓貓', desc: '所有紫光束暴率 +20%、暴傷 +50%' },
+    { id: 'B5', n: '量子穿隧', desc: '所有紫光束傷害 +1' },
+    { id: 'B6', n: '量化交易', desc: '每 1 秒往正下方射出 1 道紫光束' },
+    { id: 'B7', n: '薛丁格貓貓', desc: '所有紫光束暴率 +15%、暴傷 +25%' },
   ] },
   { k: 'C', n: '3D列印', i: '🖨', nodes: [
     { id: 'C1', n: '印出假體', active: true, desc: '無敵 1 秒／CD 24 秒：印出一台假飛機飛到前方停住吸引砲火，被打 5 下後全螢幕大爆炸，消除子彈並造成 1 顆子彈傷害' },
-    { id: 'C2', n: '列印無人機', desc: '每 10 秒在左右各補 1 台永久小飛機：擋子彈、血量 5、爆掉中範圍爆炸（1 顆子彈傷害）消除子彈，跟著本體發射 LV1 子彈' },
-    { id: 'C3', n: '列印肉盾無人機', desc: '每 8 秒在正前方補 1 台永久小飛機：擋子彈、血量 8、爆掉中範圍爆炸消除子彈' },
+    { id: 'C2', n: '列印無人機', desc: '每 10 秒在左右各補 1 台永久小飛機：擋子彈、血量 2、爆掉中範圍爆炸（1 顆子彈傷害）消除子彈，跟著本體發射 LV1 子彈' },
+    { id: 'C3', n: '列印肉盾無人機', desc: '每 8 秒在正前方補 1 台永久小飛機：擋子彈、血量 5、爆掉中範圍爆炸消除子彈' },
     { id: 'C4', n: '無人機優化', desc: '左右小飛機的子彈 Power 跟著本體，最多到 LV3' },
     { id: 'C5', n: '列印加速', desc: '所有列印無人機的秒數 -4' },
     { id: 'C6', n: '飛機幫派', desc: '每有 1 台小飛機：速度 +10%、暴率 +5%、全體閃避 +5%（上限 50%），小飛機閃避＝本體' },
@@ -288,15 +291,16 @@ D.SKILLS = [
 D.SK = {
   missileCap: 160, beamCap: 260, beamSpeed: 380, missileSpeed: 210,
   partyN: 20, partyGap: 0.1, partyR: 46, partyDmg: 1, partyInv: 2,
-  autoGap: 0.6, autoDmg: 1, parasiteN: 8, parasiteDmg: 1,
+  autoGap: 0.6, autoDmg: 1, parasiteN: 3, parasiteDmg: 1,
   saleGap: 1, saleN: 5, saleDmg: 1, saleSpeed: 480,
-  babyGap: 2, babyR: 30, babyDmg: 1, babyN: 10, babyKidDmg: 1, nyR: 14, nyDmg: 1,
+  babyGap: 2, babyR: 30, babyDmg: 1, babyN: 6, babyKidDmg: 1, nyR: 14, nyDmg: 1,
+  catCrit: 15, catCritDmg: 25, tunnelFlat: 1,   // 第 13 輪：薛丁格貓貓暴率 +15%、暴傷 +25%；量子穿隧＝紫光束傷害 +1（固定）
   recklessSpeed: 1.33,   // 第 12 輪：莽撞飛彈＝飛彈速度 +33%（不再消子彈）
   bounceMul: 0.3, slitMul: 0.1,   // 第 11 輪：紫光束每彈射一次 ×0.3、雙縫干涉的額外光束 ×0.1（至少 1 點傷害）
   auraT: 3, auraR: 36, auraDmg: 1, auraTick: 0.25,
-  beamBounce: 2, entangleBounce: 1, tradeGap: 1, tradeSide: 200, tradeLeg: 90,   // 量化交易：側飛速度、側飛距離（之後 90 度轉上）
+  beamBounce: 0, entangleBounce: 2, tradeGap: 1, tradeSide: 200, tradeLeg: 90,   // 量化交易：側飛速度、側飛距離（之後 90 度轉上）
   decoyInv: 1, decoyHp: 5, decoyDmg: 1, decoyMaxT: 12,
-  droneGap: 10, tankGap: 8, worldGap: 10, fastGap: 4, droneHp: 5, tankHp: 8, droneR: 36, droneDmg: 1, droneLvMax: 3,
+  droneGap: 10, tankGap: 8, worldGap: 10, fastGap: 4, droneHp: 2, tankHp: 5, droneR: 36, droneDmg: 1, droneLvMax: 3,
 };
 D.DRONE_SLOTS = { L1: [-22, 6], R1: [22, 6], L2: [-40, 14], R2: [40, 14], F: [0, -30] };
 

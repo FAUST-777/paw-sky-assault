@@ -73,13 +73,15 @@ game.nextStage = () => { const k = { score: R.score, hp: Math.min(R.maxHp, R.hp 
 const hpMul = () => 1 + (R.stage - 1) * D.STAGE_HP_STEP;
 
 // ---------------- 產生敵人 ----------------
+// 第 13 輪：小怪也有血量，每 D.MOB_HP_EVERY 關多 1 發（最多 D.MOB_HP_MAX 發基礎子彈）
+const mobHp = () => D.MOB_HP * Math.min(D.MOB_HP_MAX, 1 + Math.floor((R.stage - 1) / D.MOB_HP_EVERY));
 let batchDy = 0, batchDelay = 0;   // 第 8 輪：同一波重複幾批時的位移
 function spawnEnemy(id, ex, ey, extra) {
   const d = D.ENEMIES[id], img = A.enemy(id, d);
   // 第 8 輪：大世界小怪原圖大小不一，縮放到約 28px 高（0.5 倍為一級）
   const sc = d.kind === 'px' ? Math.max(1, Math.min(2, Math.round(28 / Math.max(img.width, img.height) * 2) / 2)) : d.big ? 3 : SC;
   if (extra && extra.dive) extra.delay = (extra.delay || 0) + batchDelay; else ey += batchDy;
-  const e = Object.assign({ id, d, img, sc, flip: Math.random() < 0.5, w: img.width * sc, h: img.height * sc, x: ex, y: ey, x0: ex, hp: d.elite ? Math.ceil(d.hp * D.ELITE_HP_MUL * D.TOUGH_MUL * hpMul()) : 1, age: 0, shot: d.shoot ? d.shoot * (0.5 + Math.random()) : 0, hit: 0, vx: 0, vy: d.sp }, extra || {});
+  const e = Object.assign({ id, d, img, sc, flip: Math.random() < 0.5, w: img.width * sc, h: img.height * sc, x: ex, y: ey, x0: ex, hp: d.elite ? Math.ceil(d.hp * D.ELITE_HP_MUL * D.TOUGH_MUL * hpMul()) : mobHp(), age: 0, shot: d.shoot ? d.shoot * (0.5 + Math.random()) : 0, hit: 0, vx: 0, vy: d.sp }, extra || {});
   R.enemies.push(e);
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -90,7 +92,7 @@ function spawnWave() {
   else w = pick(D.WAVES.filter(q => !q.from || R.stage >= q.from));
   const n = Math.min(w.form === 'center' ? 1 : 9, w.n + Math.floor((R.stage - 1) / 2));
   for (let r = 0; r < D.SPAWN_MUL; r++) {
-    batchDy = -r * 64; batchDelay = r * 0.9;
+    batchDy = -r * D.BATCH_GAP; batchDelay = r * 0.5;
     spawnFormation(w, n);
   }
   batchDy = 0; batchDelay = 0;
@@ -114,11 +116,12 @@ function spawnBoss() {
 
 // ---------------- 傷害 ----------------
 // units＝幾顆子彈的傷害；beam＝紫光束（薛丁格貓貓加暴率暴傷）
-function roll(units, beam) {
+// 第 13 輪：flat＝額外固定傷害（量子穿隧 +1），一起乘 units
+function roll(units, beam, flat = 0) {
   let cr = effCrit(), cd = R.st.critDmg;
-  if (beam && has('B7')) { cr += 20; cd += 50; }
+  if (beam && has('B7')) { cr += SK.catCrit; cd += SK.catCritDmg; }
   const c = Math.random() * 100 < cr;
-  return { dmg: Math.max(1, Math.round(R.st.dmg * units * (c ? cd / 100 : 1))), crit: c };
+  return { dmg: Math.max(1, Math.round((R.st.dmg + flat) * units * (c ? cd / 100 : 1))), crit: c };
 }
 const numCol = (h, base) => h.crit ? '#ff7a00' : base;
 function hurtEnemy(e, h) {
@@ -171,7 +174,7 @@ function firePlayer() {
   const lv = has('C4') ? Math.min(SK.droneLvMax, R.power) : 1;
   R.drones.forEach(d => { if (d.slot !== 'F') fireFrom(d.x, d.y + 8, lv); });
 }
-const maxBounce = () => (has('B2') ? SK.beamBounce : 0) + (has('B3') ? SK.entangleBounce : 0);
+const maxBounce = () => has('B3') ? SK.entangleBounce : 0;   // 第 13 輪：量子力學本身不反射，要量子糾纏才會折射／反彈
 function addBeam(bx, by, ang, o) {
   if (R.bullets.length >= SK.beamCap) return;
   R.bullets.push(Object.assign({ beam: 1, x: bx, y: by, vx: Math.cos(ang) * SK.beamSpeed, vy: Math.sin(ang) * SK.beamSpeed, b: maxBounce(), n: 0, mul: 1, last: null, life: 4 }, o || {}));
@@ -276,10 +279,8 @@ function stepSkills(dt) {
     }
     // B 量子光線
     // 量化交易：左右側飛一段（慢一點看得出來）再 90 度轉上，像「L」；靠牆時縮短側飛距離免得飛出畫面
-    if (has('B6') && (tm.B6 -= dt) <= 0) {
-      tm.B6 = SK.tradeGap;
-      [-1, 1].forEach(sd => { const sx = p.x + sd * 8, leg = Math.max(10, Math.min(SK.tradeLeg, sd < 0 ? sx - 8 : W - 8 - sx)); addBeam(sx, p.y - 4, sd < 0 ? Math.PI : 0, { turn: leg / SK.tradeSide, trade: 1 }); R.bullets[R.bullets.length - 1].vx = sd * SK.tradeSide; });
-    }
+    if (has('B6') && (tm.B6 -= dt) <= 0) { tm.B6 = SK.tradeGap; addBeam(p.x, p.y + 12, Math.PI / 2); }   // 第 13 輪：量化交易改成往正下方射 1 道光束
+
     // C 3D列印
     const fast = has('C5') ? SK.fastGap : 0;
     if (has('C2') && (tm.C2 -= dt) <= 0) { tm.C2 = SK.droneGap - fast; addDrones(['L1', 'R1'], SK.droneHp); }
@@ -407,7 +408,7 @@ game.step = dt => {
     for (const e of R.enemies) { if (e.dead || e === b.last || !hitBox(b, e.x, e.y, e.w * 0.85, e.h * 0.85)) continue; tg = e; break; }
     if (!tg && bossOn() && R.boss !== b.last && hitBox(b, R.boss.x, R.boss.y, R.boss.w * 0.8, R.boss.h * 0.8)) tg = R.boss;
     if (!tg) return;
-    const units = b.beam ? (1 + (has('B5') ? 1 : 0)) * b.mul : 1, h = roll(units, b.beam);
+    const h = b.beam ? roll(b.mul, true, has('B5') ? SK.tunnelFlat : 0) : roll(1);
     if (tg === R.boss) { hurtBoss(h, b.x, b.y); if (Math.random() < 0.3) boom(b.x, b.y, '#fff', 2); }
     else hurtEnemy(tg, h);
     if (b.beam && b.b > 0) {
