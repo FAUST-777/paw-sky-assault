@@ -290,12 +290,34 @@ D.TREES = [
     { id: 'C6', n: '飛機幫派', desc: '每有 1 台小飛機：速度 +10%、暴率 +5%、全體閃避 +5%（上限 50%），小飛機閃避＝本體' },
     { id: 'C7', n: '列印世界', desc: '每 10 秒在左右外側再各補 1 台小飛機（左右各兩台），效果同左右小飛機' },
   ] },
+  // 第 17 輪：伐木電鋸狗（圓鋸 R.orbit 環繞、R.saws 飛出去的圓鋸）
+  { k: 'D', n: '伐木電鋸狗', i: '🪚', nodes: [
+    { id: 'D1', n: '伐木派對', active: true, desc: '無敵 1.5 秒／CD 10 秒：把身邊環繞圓鋸 ×2 的數量噴發出去（至少 4 個），碰到螢幕邊緣會反彈、會消除敵人子彈，2 秒後飛回身邊環繞' },
+    { id: 'D2', n: '圓鋸風暴', desc: '不再發射子彈，改成圓鋸環繞飛機（傷害 5＋5＝10）。Power 1：第一層順時針 2 個／2：再加第二層逆時針 1 個／3：3＋2 個／4：4＋2＋第三層順時針 1 個／5：4＋3＋2 個' },
+    { id: 'D3', n: '居合斬', desc: '環繞圓鋸碰到敵人子彈，有 25% 機率消除' },
+    { id: 'D4', n: '圓鋸胎教', desc: '圓鋸打到敵人有 30% 機率噴出 1 個圓鋸（傷害 10），碰到螢幕邊緣會反彈，持續 3 秒' },
+    { id: 'D5', n: '圓鋸颱風', desc: '環繞圓鋸轉速 +33%' },
+    { id: 'D6', n: '復仇者聯盟', desc: '飛機本體受到傷害時噴出 4 個圓鋸（傷害 10），碰到螢幕邊緣會反彈，持續 3 秒' },
+    { id: 'D7', n: '伐木工的體格', desc: '飛機最大 HP +1' },
+  ] },
+  // 第 17 輪：不孤單砲台（R.turrets，過關保留）
+  { k: 'E', n: '不孤單砲台', i: '🎯', nodes: [
+    { id: 'E1', n: '砲台買1送1', active: true, desc: '無敵 1.5 秒／CD 20 秒：額外丟出 1 個永久砲台（不佔砲台放送的數量）' },
+    { id: 'E2', n: '砲台放送', desc: '飛機不再發射子彈，改成往前丟出永久砲台：血量 2、會瞄準敵人發射一般子彈（固定 LV2）。Power 1～5 最多同時 2～6 台' },
+    { id: 'E3', n: '砲台鍛鍊', desc: '全部砲台血量 +1' },
+    { id: 'E4', n: '砲台復仇', desc: '砲台被打爆時爆炸，範圍傷害（1 顆子彈）並消除敵人子彈' },
+    { id: 'E5', n: '砲台富二代', desc: '砲台爆炸後有 50% 機率噴出 2 台新砲台' },
+    { id: 'E6', n: '砲台讀大學', desc: '每台砲台每 3 秒發射 1 枚追蹤飛彈（1 顆子彈傷害）' },
+    { id: 'E7', n: '砲台讀麻省理工', desc: '砲台的子彈與飛彈傷害 +1、暴率 +25%' },
+  ] },
 ];
 // 主動技能（技能欄位用）：id 對應 D.TREES 的節點，效果在 game.js 的 G.SKILL_FX
 D.SKILLS = [
   { id: 'A1', n: '飛彈派對', i: '🚀', cd: 20, cost: 0 },
   { id: 'B1', n: '量子光環', i: '💠', cd: 22, cost: 0 },
   { id: 'C1', n: '印出假體', i: '🖨', cd: 24, cost: 0 },
+  { id: 'D1', n: '伐木派對', i: '🪚', cd: 10, cost: 0 },
+  { id: 'E1', n: '砲台買1送1', i: '🎯', cd: 20, cost: 0 },
 ];
 // 技能數值
 D.SK = {
@@ -312,6 +334,17 @@ D.SK = {
   decoyInv: 1, decoyHp: 5, decoyDmg: 1, decoyMaxT: 12,
   droneGap: 10, tankGap: 8, worldGap: 10, fastGap: 4, droneHp: 2, tankHp: 5, droneR: 36, droneDmg: 1, droneLvMax: 3,
 };
+// 第 17 輪：伐木電鋸狗。ORBIT[Power-1]＝每層幾個圓鋸（第 1、3 層順時針，第 2 層逆時針）
+Object.assign(D.SK, {
+  sawUnits: 2, sawR: 5, orbitR: [22, 36, 50], orbitSpin: 4.5, typhoon: 1.33, sawHitGap: 0.1,
+  sawPartyInv: 1.5, sawPartyT: 2, sawPartyMin: 4, sawSpeed: 230, sawCap: 40,
+  iaiChance: 25, kidChance: 30, kidT: 3, kidHitGap: 0.4, avengerN: 4,
+  // 不孤單砲台
+  turretHp: 2, turretCap: 14, turretGap: 0.8, turretFire: 0.32, turretLv: 2, turretThrow: 220,
+  turretBoomR: 34, turretBoomDmg: 1, heirChance: 50, uniGap: 3, uniDmg: 1, mitDmg: 1, mitCrit: 25, partyTurretInv: 1.5,
+});
+D.ORBIT = [[2], [2, 1], [3, 2], [4, 2, 1], [4, 3, 2]];
+D.DMG_SRC.E2 = '砲台子彈';
 D.DRONE_SLOTS = { L1: [-22, 6], R1: [22, 6], L2: [-40, 14], R2: [40, 14], F: [0, -30] };
 
 D.OTHER_GAMES = [

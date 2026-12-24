@@ -25,3 +25,4 @@
 - 第 13 輪：基礎傷害 5；小怪也有血量 `mobHp()`（`D.MOB_HP`×每 `D.MOB_HP_EVERY` 關 +1，最多 `D.MOB_HP_MAX` 發），不再一發死；每波 `D.SPAWN_MUL`＝9 批。量子力學本身不反彈，反彈只看量子糾纏 `SK.entangleBounce`＝2；量子穿隧是固定 +1（`SK.tunnelFlat`）。量化交易往下射。lang/*.js 只保留目前用到的 key（改字串後補翻譯、清舊句）。
 - 第 15 輪：小怪血量 1～10 關 1 發、11 關起 2 發（`D.MOB_HP_EVERY`＝10、`MOB_HP_MAX`＝2）。木頭人訓練場：`game.train()`／`trainSet`／`trainRun`／`trainReset`，phase 'train'、`R.train`（n、pw、auto、run、total、time、br）；木頭人是 `R.enemies` 裡 `dummy:1`。**新增傷害來源要設 `TAG`**（子彈/光束 `tag`、飛彈 `o.tag`、`explode(..., tag)`），名稱在 `D.DMG_SRC` 或技能 id。
 - 第 16 輪：小怪中心進畫面內才打得到（`onScreen(e)`，飛彈不追畫面外的怪）；第 `D.MOB_GRACE_FROM`＝11 關起進畫面 `D.MOB_GRACE`＝1 秒內血最低留 1（`e.vt`）。部件不看關卡（`partUnlocked` 一律 true），有錢就能買。清除進度用 `wiping` 旗標擋住 reload 時的 `save()`。
+- 第 17 輪：新增 D 伐木電鋸狗／E 不孤單砲台體系（共 5 條，仍最多開 2 個）。圓鋸 `R.orbit`（依 Power 套 `D.ORBIT`）＋`R.saws`（飛出去、碰邊反彈，`hits` WeakMap 控制同目標打擊間隔）；砲台 `R.turrets`（過關保留，`src` E2 佔 Power+1 名額）。D2 或 E2 學了本體就不發射子彈。D7 HP+1 用 `R.hpB`。`roll(units, beam, flat, cadd)`，子彈／飛彈可帶 `flat`、`cadd`。
