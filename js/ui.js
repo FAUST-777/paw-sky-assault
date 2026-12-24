@@ -28,7 +28,8 @@ function load() { try { S = JSON.parse(localStorage.getItem(D.SAVE_KEY)) || {}; 
   G.S = S; G.settings = S.settings; if (!G.LANGS.some(l => l.id === S.settings.lang)) S.settings.lang = G.detectLang(); }
 // 主動技能只能放開啟中的體系；被關掉的欄位清空
 function fixSlots() { S.loadout.skills = S.loadout.skills.map(id => id && S.treeOn.includes(id[0]) ? id : ''); }
-const save = () => { try { localStorage.setItem(D.SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式存不了就算了 */ } };
+let wiping = false;   // 第 16 輪：清除進度時 reload 會觸發 visibilitychange→save()，把舊存檔寫回去，所以清除中不存
+const save = () => { if (wiping) return; try { localStorage.setItem(D.SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式存不了就算了 */ } };
 ui.save = save;
 
 // ---------------- 小工具 ----------------
@@ -99,7 +100,7 @@ function skillbar() {
 }
 
 // ---------------- 第 3 輪：整備（組裝飛機＋技能配置）；第 4 輪：能力值面板＋商店分頁 ----------------
-const partUnlocked = p => S.allParts || S.cleared >= p.need;
+const partUnlocked = () => true;   // 第 16 輪：部件不看關卡，有錢就能買
 const partOwned = p => !p.price || S.allParts || S.owned.includes(p.id);
 let prepTab = 'build';
 let lookModel = '';
@@ -119,7 +120,7 @@ function prepModal() {
   const nextPw = S.powerLv + 1, pwCost = D.POWER_SHOP[nextPw];
   const power = `<div class="sgroup"><div class="slabel">🔫 ${t('子彈 Power 保底')} <span class="muted small">（${t('每關開局至少這個等級，被打中也不會掉到它以下')}）</span></div>
       <div class="shoprow"><span>${t('目前保底')} <b>LV ${S.powerLv}</b>${pwCost ? ` → LV ${nextPw}` : ''}</span>${pwCost ? `<button class="primary" data-buypow${S.money < pwCost ? ' disabled' : ''}>${money(pwCost)}</button>` : `<em>${t('已滿級')}</em>`}</div></div>`;
-  const build = `<p class="muted small">${t('點部件就裝上；還沒買的部件會顯示價格，點兩下直接購買並裝上。部件要先通過指定關卡才會上架。')}</p>${power}
+  const build = `<p class="muted small">${t('點部件就裝上；還沒買的部件會顯示價格，點兩下直接購買並裝上。')}</p>${power}
     ${D.PART_TYPES.map(pt => `<div class="sgroup"><div class="slabel">${pt.i} ${t(pt.n)} <span class="muted small">（${t('影響{s}', { s: t(pt.stat) })}）</span></div><div class="parts">${D.PARTS[pt.k].map(p => {
       const own = partOwned(p), ok = partUnlocked(p), armed = armBuy === p.id, poor = !own && ok && S.money < p.price;
       const label = own ? partVal(pt.k, p) : !ok ? '🔒 ' + t('通過第 {n} 關', { n: p.need }) : armed ? '❓ ' + t('再點一次購買') : '🛒 ' + money(p.price);
@@ -240,10 +241,8 @@ ui.gameOver = () => {
 };
 ui.stageClear = () => {
   const R = G.game.R; record();
-  const newParts = Object.values(D.PARTS).flat().filter(p => p.need === R.stage && S.cleared < R.stage);
-  const unlockedNames = [...new Set(newParts.map(p => D.PART_MODELS.find(model => model.id === p.model)?.n || p.n))];
   if (R.stage > S.cleared) { S.cleared = R.stage; save(); }
-  modal(`<h2>🎉 STAGE ${R.stage} CLEAR!</h2>${unlockedNames.length ? `<p class="lvup">🔓 ${t('解鎖新部件：{p}', { p: unlockedNames.map(name => t(name)).join('、') })}</p>` : ''}<p>${t('打倒了 {b}！', { b: t(D.BOSSES[(R.stage - 1) % D.BOSSES.length].n) })}</p>
+  modal(`<h2>🎉 STAGE ${R.stage} CLEAR!</h2><p>${t('打倒了 {b}！', { b: t(D.BOSSES[(R.stage - 1) % D.BOSSES.length].n) })}</p>
     <div class="sum"><span>${t('本局賺到')}</span><b>${money(R.score)}</b><span>${t('錢包')}</span><b>${money(S.money)}</b><span>${t('擊落')}</span><b>${R.kills}</b></div>
     <p class="muted small">${t('下一關會回復 1 顆愛心，敵人也會更硬。可以到「整備」花台幣升級。')}</p>
     <div class="brow"><button data-prep>🔧 ${t('整備')}</button><button class="primary" data-next>▶ ${t('前往第 {n} 關', { n: R.stage + 1 })} <span id="cdNum">(${D.CLEAR_COUNTDOWN})</span></button></div>`, true);
@@ -395,7 +394,7 @@ document.addEventListener('click', e => {
   }
   if (q('[data-hardreset]')) {
     if (Date.now() - hardArm > 3000) { hardArm = Date.now(); ui.toast(t('再按一次確定清除'), 'bad'); return; }
-    localStorage.removeItem(D.SAVE_KEY); location.reload(); return;
+    wiping = true; try { localStorage.removeItem(D.SAVE_KEY); } catch (e) { /* 無痕模式 */ } location.reload(); return;
   }
 });
 document.addEventListener('change', e => {

@@ -24,3 +24,4 @@
 - 第 12 輪：部件只影響速度／愛心／閃避（`D.PART_TIERS`，機頭＝速度＋閃避），只有第 1～5 組有差、之後都是第 5 組數值（純外觀）；傷害／攻速／暴率／暴傷固定 `D.BASE_STATS`。敵人血量 `D.TOUGH_MUL`＝1.2、每關 +`D.STAGE_HP_STEP`＝12%。莽撞飛彈＝飛彈速度 ×`SK.recklessSpeed`。
 - 第 13 輪：基礎傷害 5；小怪也有血量 `mobHp()`（`D.MOB_HP`×每 `D.MOB_HP_EVERY` 關 +1，最多 `D.MOB_HP_MAX` 發），不再一發死；每波 `D.SPAWN_MUL`＝9 批。量子力學本身不反彈，反彈只看量子糾纏 `SK.entangleBounce`＝2；量子穿隧是固定 +1（`SK.tunnelFlat`）。量化交易往下射。lang/*.js 只保留目前用到的 key（改字串後補翻譯、清舊句）。
 - 第 15 輪：小怪血量 1～10 關 1 發、11 關起 2 發（`D.MOB_HP_EVERY`＝10、`MOB_HP_MAX`＝2）。木頭人訓練場：`game.train()`／`trainSet`／`trainRun`／`trainReset`，phase 'train'、`R.train`（n、pw、auto、run、total、time、br）；木頭人是 `R.enemies` 裡 `dummy:1`。**新增傷害來源要設 `TAG`**（子彈/光束 `tag`、飛彈 `o.tag`、`explode(..., tag)`），名稱在 `D.DMG_SRC` 或技能 id。
+- 第 16 輪：小怪中心進畫面內才打得到（`onScreen(e)`，飛彈不追畫面外的怪）；第 `D.MOB_GRACE_FROM`＝11 關起進畫面 `D.MOB_GRACE`＝1 秒內血最低留 1（`e.vt`）。部件不看關卡（`partUnlocked` 一律 true），有錢就能買。清除進度用 `wiping` 旗標擋住 reload 時的 `save()`。

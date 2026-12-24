@@ -197,6 +197,7 @@ D.SPAWN_MUL = 9;         // 第 8 輪 3 批 → 第 13 輪 9 批（小怪總數�
 D.BATCH_GAP = 40;        // 第 13 輪：每批往上錯開幾 px
 // 第 13 輪：小怪血量＝D.MOB_HP（1 發基礎子彈）×（1＋每 D.MOB_HP_EVERY 關 +1），最多 D.MOB_HP_MAX 發
 D.MOB_HP = 5; D.MOB_HP_EVERY = 10; D.MOB_HP_MAX = 2;   // 第 14 輪：1～10 關 1 發、11 關起 2 發（技能滿時小怪出現 1～2 秒內死）
+D.MOB_GRACE = 1; D.MOB_GRACE_FROM = 11;   // 第 16 輪：11 關起小怪進畫面 1 秒內不會死（血最低留 1），畫面外一律打不到
 
 // 第 14 輪：木頭人訓練場。木頭人＝D.ENEMIES.dummy（不會動、不會打人、不會死），y＝站的高度、gap＝多隻時的間距
 D.TRAIN = { y: 110, gap: 52, maxN: 4 };

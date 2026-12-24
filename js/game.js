@@ -153,10 +153,14 @@ function trainRec(v) {
   const T = R.train; if (!T || !T.run || !(v > 0)) return;
   T.total += v; const r = T.br[TAG] || (T.br[TAG] = { sum: 0, max: 0, n: 0 }); r.sum += v; r.max = Math.max(r.max, v); r.n++;
 }
+// 第 16 輪：小怪中心進到畫面內才打得到（畫面外不會被打死、飛彈也不追）；第 D.MOB_GRACE_FROM 關起，進畫面 D.MOB_GRACE 秒內血量最低留 1，滿 1 秒才會死
+const onScreen = e => e.dummy || (e.y > 0 && e.y < H && e.x > 0 && e.x < W);
+const graced = e => !e.dummy && !e.d.elite && R.stage >= D.MOB_GRACE_FROM && (e.vt || 0) < D.MOB_GRACE;
 function hurtEnemy(e, h) {
-  if (e.dead || e.hp <= 0) return;
+  if (e.dead || e.hp <= 0 || !onScreen(e)) return;
   if (e.dummy) { trainRec(h.dmg); e.hit = 0.06; popText(e.x + (Math.random() - 0.5) * 14, e.y - 10, h.crit ? h.dmg + '!' : String(h.dmg), numCol(h, '#ffffff'), h.crit ? 9 : 7); return; }   // 木頭人不會死
   e.hp -= h.dmg; e.hit = 0.06;
+  if (e.hp <= 0 && graced(e)) e.hp = 1;
   if (e.d.elite) popText(e.x + (Math.random() - 0.5) * 10, e.y - 4, h.crit ? h.dmg + '!' : String(h.dmg), numCol(h, '#ffffff'), h.crit ? 9 : 7);
   if (e.hp <= 0) { e.dead = 1; killEnemy(e); }
 }
@@ -182,7 +186,7 @@ function explode(ex, ey, r, units, clear, tag) {
 }
 function nearest(px, py, excl) {
   let best = null, bd = 1e9;
-  for (const e of R.enemies) { if (e.dead || e === excl || e.y < -10) continue; const d = Math.hypot(e.x - px, e.y - py); if (d < bd) { bd = d; best = e; } }
+  for (const e of R.enemies) { if (e.dead || e === excl || !onScreen(e)) continue; const d = Math.hypot(e.x - px, e.y - py); if (d < bd) { bd = d; best = e; } }
   if (bossOn() && R.boss !== excl) { const d = Math.hypot(R.boss.x - px, R.boss.y - py) - 30; if (d < bd) best = R.boss; }
   return best;
 }
@@ -363,7 +367,7 @@ function stepSkills(dt) {
       return true;
     }
     TAG = m.tag || 'A5';
-    for (const e of R.enemies) if (!e.dead && hitBox(m, e.x, e.y, e.w * 0.8, e.h * 0.8)) { hurtEnemy(e, roll(m.units)); if (ny) explode(m.x, m.y, SK.nyR, SK.nyDmg, false, 'A7'); return false; }
+    for (const e of R.enemies) if (!e.dead && onScreen(e) && hitBox(m, e.x, e.y, e.w * 0.8, e.h * 0.8)) { hurtEnemy(e, roll(m.units)); if (ny) explode(m.x, m.y, SK.nyR, SK.nyDmg, false, 'A7'); return false; }
     if (bossOn() && hitBox(m, R.boss.x, R.boss.y, R.boss.w * 0.75, R.boss.h * 0.75)) { hurtBoss(roll(m.units), m.x, m.y); if (ny) explode(m.x, m.y, SK.nyR, SK.nyDmg, false, 'A7'); return false; }
     return m.life > 0 && m.y > -30 && m.y < H + 30 && m.x > -30 && m.x < W + 30;
   });
@@ -427,6 +431,7 @@ game.step = dt => {
   // 敵人
   R.enemies.forEach(e => {
     e.age += dt; e.hit = Math.max(0, e.hit - dt);
+    if (onScreen(e)) e.vt = (e.vt || 0) + dt;   // 第 16 輪：在畫面內的秒數
     if (e.dummy) return;   // 木頭人不會動也不會打人
     if (e.dive) {
       if (e.age < e.delay) return;
@@ -443,7 +448,7 @@ game.step = dt => {
   R.bullets.forEach(b => {
     if (b.used) return;
     let tg = null;
-    for (const e of R.enemies) { if (e.dead || e === b.last || !hitBox(b, e.x, e.y, e.w * 0.85, e.h * 0.85)) continue; tg = e; break; }
+    for (const e of R.enemies) { if (e.dead || e === b.last || !onScreen(e) || !hitBox(b, e.x, e.y, e.w * 0.85, e.h * 0.85)) continue; tg = e; break; }
     if (!tg && bossOn() && R.boss !== b.last && hitBox(b, R.boss.x, R.boss.y, R.boss.w * 0.8, R.boss.h * 0.8)) tg = R.boss;
     if (!tg) return;
     const h = b.beam ? roll(b.mul, true, has('B5') ? SK.tunnelFlat : 0) : roll(1);

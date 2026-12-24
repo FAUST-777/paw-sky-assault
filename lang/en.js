@@ -267,7 +267,6 @@ G.I18N.en = {
 "製作": "Credits",
 "要塞機身": "Fortress Fuselage",
 "角色、小怪、背景由程式繪製的像素圖；關底 Boss 沿用作者另一款遊戲《貓狗裝盔甲》的 Boss。": "Characters, enemies and backgrounds are code-drawn pixel art; stage bosses come from the author's other game \"Armored Cats & Dogs\".",
-"解鎖新部件：{p}": "New parts unlocked: {p}",
 "訓練場": "Training",
 "設定": "Settings",
 "語言 Language": "Language 語言",
@@ -337,7 +336,7 @@ G.I18N.en = {
 "黑鳥斜尾": "Blackbird Canted Tail",
 "黑鳥機身": "Blackbird Fuselage",
 "黑鳥長鼻": "Blackbird Long Nose",
-"點部件就裝上；還沒買的部件會顯示價格，點兩下直接購買並裝上。部件要先通過指定關卡才會上架。": "Tap a part to equip it. Unowned parts show a price; tap twice to buy and equip. Parts go on sale after you clear the listed stage.",
+"點部件就裝上；還沒買的部件會顯示價格，點兩下直接購買並裝上。": "Tap a part to equip it. Unowned parts show a price; tap twice to buy and equip.",
 "（": "(",
 "）": ")"
 };
