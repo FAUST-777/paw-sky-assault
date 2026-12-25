@@ -21,6 +21,8 @@ function load() { try { S = JSON.parse(localStorage.getItem(D.SAVE_KEY)) || {}; 
   S.treeOn = S.treeOn.slice(0, D.TREE_MAX); fixSlots();
   // 第 8 輪：上次打到第幾關 S.lastStage、外觀 S.look（空＝跟裝備一樣）
   S.lastStage = S.lastStage || S.maxStage; S.look = S.look || {};
+  // 第 18 輪：傭兵（owned 已僱用、on 出擊開關、tree 技能體系、look 機型外觀 ''＝跟本機一樣）
+  S.merc = Object.assign({ owned: false, on: true, tree: '', look: '' }, S.merc || {});
   if (!Array.isArray(S.owned)) {
     const addedModels = new Set(D.PART_MODELS.filter(model => model.statsFrom).map(model => model.id));
     S.owned = Object.values(D.PARTS).flat().filter(p => p.price && p.need <= S.cleared && !addedModels.has(p.model)).map(p => p.id);
@@ -93,9 +95,11 @@ ui.hudTick = () => {
 };
 const skillDef = id => D.SKILLS.find(s => s.id === id);
 function skillbar() {
-  $('#skillbar').innerHTML = `<button class="skill prep" data-prep><span class="ic">🔧</span><span>${t('整備')}</span></button>` +
+  // 第 18 輪：分兩行：上面整備＋傭兵，下面主動技能
+  const M = S.merc, mst = !M.owned ? t('未僱用') : M.on ? t('出擊中') : t('待命');
+  $('#skillbar').innerHTML = `<div class="sbrow mgmt"><button class="mbtn" data-prep>🔧 ${t('整備')}</button><button class="mbtn merc${M.owned && M.on ? ' on' : ''}" data-merc>🛩 ${t('傭兵')} <small>${mst}</small></button></div><div class="sbrow">` +
     S.loadout.skills.map((sid, i) => { const d = skillDef(sid), lk = d && !S.skillNodes.includes(d.id); return d ? `<button class="skill${lk ? ' locked' : ''}" data-skill="${i}"><span class="key">${i + 1}</span><span class="ic">${d.i}</span><span>${lk ? t('未解鎖') : t(d.n)}</span><i class="cd" id="cd${i}"></i></button>`
-      : `<button class="skill locked" data-skill="${i}"><span class="key">${i + 1}</span><span class="ic">＋</span><span>${t('空欄位')}</span></button>`; }).join('');
+      : `<button class="skill locked" data-skill="${i}"><span class="key">${i + 1}</span><span class="ic">＋</span><span>${t('空欄位')}</span></button>`; }).join('') + '</div>';
   hintTick(true);
 }
 
@@ -163,7 +167,7 @@ function skillTab() {
   const n = S.skillNodes.length, on = S.treeOn;
   return `<p class="muted small">${t('每個技能 {c} 解鎖，可以隨時免費重置（台幣全部退回）。第一個是主動技能，要放進下面的欄位，按 1／2 或底部按鈕施放；其他是被動，解鎖就生效。', { c: money(D.SKILL_COST) })}</p>
     <p class="muted small">${t('體系右邊的開關可以開啟／關閉整個體系，最多同時開啟 {n} 個；關閉的體系技能不會生效，主動技能也不能放進欄位。', { n: D.TREE_MAX })}</p>
-    ${D.TREES.map(tr => { const act = on.includes(tr.k); return `<div class="sgroup tree${act ? '' : ' off'}"><div class="slabel trhead"><span>${tr.i} ${t(tr.n)}</span><label class="sw" title="${esc(t(act ? '關閉體系' : '開啟體系'))}"><input type="checkbox" data-tree="${tr.k}"${act ? ' checked' : ''}><i></i><b>${act ? t('開啟') : t('關閉')}</b></label></div>${tr.nodes.map(nd => { const own = S.skillNodes.includes(nd.id);
+    ${[...D.TREES].reverse().map(tr => { const act = on.includes(tr.k);   /* 第 18 輪：新的體系放上面 */ return `<div class="sgroup tree${act ? '' : ' off'}"><div class="slabel trhead"><span>${tr.i} ${t(tr.n)}</span><label class="sw" title="${esc(t(act ? '關閉體系' : '開啟體系'))}"><input type="checkbox" data-tree="${tr.k}"${act ? ' checked' : ''}><i></i><b>${act ? t('開啟') : t('關閉')}</b></label></div>${tr.nodes.map(nd => { const own = S.skillNodes.includes(nd.id);
       return `<div class="shoprow skrow${own ? ' own' : ''}"><span><b>${t(nd.n)}</b>${nd.active ? `<i class="tag">${t('主動')}</i>` : ''}<small class="muted">${t(nd.desc)}</small></span>${own ? `<em>✔</em>` : `<button class="primary" data-sk="${nd.id}"${S.money < D.SKILL_COST ? ' disabled' : ''}>${money(D.SKILL_COST)}</button>`}</div>`; }).join('')}</div>`; }).join('')}
     <div class="sgroup"><div class="slabel">🎮 ${t('主動技能欄位')}</div><div class="slots">${S.loadout.skills.map((sid, i) => `<label>${t('欄位 {n}', { n: i + 1 })}<select data-slot="${i}"><option value="">${t('— 空 —')}</option>${D.SKILLS.filter(d => on.includes(d.id[0])).map(d => `<option value="${d.id}"${sid === d.id ? ' selected' : ''}>${d.i} ${t(d.n)}${S.skillNodes.includes(d.id) ? '' : '（' + t('未解鎖') + '）'}</option>`).join('')}</select></label>`).join('')}</div></div>
     <div class="wrow"><button data-skreset${n ? '' : ' disabled'}>🔄 ${t('免費重置技能（退回 {m}）', { m: money(n * D.SKILL_COST) })}</button></div>`;
@@ -177,6 +181,38 @@ function toggleTree(k, want) {
     if (act && empty >= 0 && !S.loadout.skills.includes(act.id)) S.loadout.skills[empty] = act.id;   // 有空欄位就自動放上主動技能
   } else if (!want) S.treeOn = S.treeOn.filter(x => x !== k);
   fixSlots(); save(); G.game.refreshSkills(); skillbar(); prepModal();
+}
+// ---------------- 第 18 輪：傭兵 ----------------
+function mercModal() {
+  const M = S.merc, keep = $('#modalBody').scrollTop;
+  const base = G.game.stats(D.DEFAULT_LOADOUT);
+  const intro = `<p class="muted small">${t('傭兵駕駛跟你一樣的飛機，能力值都是最基礎；外觀只能選你有的機型，而且一律塗成傭兵專用的鐵灰＋金色，不會跟本機搞混。')}</p>
+    <p class="muted small">${t('全程自動閃子彈、打敵人、放主動技能，子彈 Power 跟本機一樣。陣亡後倒數 {n} 秒復活，進下一關直接復活。', { n: D.MERC.revive })}</p>`;
+  if (!M.owned) {
+    modal(`<h2>🛩 ${t('傭兵')}</h2>${intro}<div class="brow"><button data-close>${t('關閉')}</button><button class="primary" data-mercbuy${S.money < D.MERC.price ? ' disabled' : ''}>${t('僱用傭兵')} ${money(D.MERC.price)}</button></div>`);
+    return;
+  }
+  const trees = [{ k: '', i: '🚫', n: '不用技能' }, ...[...D.TREES].reverse()];
+  const looks = [{ id: '', n: '跟本機外觀一樣' }, ...D.PART_MODELS];
+  modal(`<h2>🛩 ${t('傭兵')}</h2>
+    <div class="prev"><canvas id="mercCv"></canvas></div>
+    <div class="pstats">${[['💥', '傷害', base.dmg], ['❤', '最大HP', base.hearts], ['💨', '速度', base.speed], ['🌀', '閃避', base.dodge + '%']].map(([i, n, v]) => `<div>${i}${t(n)}<b>${v}</b></div>`).join('')}</div>
+    <div class="sgroup"><div class="slabel">⚔ ${t('出擊開關')}</div><div class="wrow"><button class="${M.on ? 'primary' : ''}" data-merctoggle>${M.on ? '✅ ' + t('出擊中（點一下改待命）') : '💤 ' + t('待命中（點一下放出來）')}</button></div></div>
+    <div class="sgroup"><div class="slabel">✨ ${t('傭兵技能體系（選一個）')}</div><p class="muted small">${t('傭兵會用你在這個體系已解鎖的技能，主動技能冷卻好就自動放；跟你自己開哪些體系無關。')}</p>
+      <div class="mtrees">${trees.map(tr => { const n = tr.k ? S.skillNodes.filter(id => id[0] === tr.k).length : 0; return `<button class="${M.tree === tr.k ? 'primary' : ''}" data-merctree="${tr.k}">${tr.i} ${t(tr.n)}${tr.k ? ` <small>${n}/7</small>` : ''}</button>`; }).join('')}</div></div>
+    <div class="sgroup"><div class="slabel">🎨 ${t('傭兵外觀')}</div><select id="mercLook" class="mlook">${looks.map(({ id, n }) => `<option value="${id}"${id === M.look ? ' selected' : ''}>${t(n)}</option>`).join('')}</select></div>
+    ${intro}
+    <div class="brow"><button class="primary" data-mercdone>✔ ${t('完成')}</button></div>`);
+  $('#modalBody').scrollTop = keep;
+  const img = G.A.mercPlane(G.game.mercLook()), c = $('#mercCv'); c.width = img.width; c.height = img.height;
+  const cx = c.getContext('2d'); cx.imageSmoothingEnabled = false; cx.drawImage(img, 0, 0);
+}
+function mercChanged() { save(); skillbar(); G.game.syncMerc(); mercModal(); }
+function buyMerc() {
+  if (S.merc.owned) return;
+  if (S.money < D.MERC.price) { ui.toast(t('台幣不夠'), 'bad'); return; }
+  S.money -= D.MERC.price; S.merc.owned = true; S.merc.on = true;
+  ui.toast(t('僱用了傭兵！'), 'good'); mercChanged();
 }
 function buySkill(id) {
   if (S.skillNodes.includes(id)) return;
@@ -361,6 +397,11 @@ document.addEventListener('click', e => {
   const tb = q('[data-tab]'); if (tb) { prepTab = tb.dataset.tab; return prepModal(); }
   const by = q('[data-buy]'); if (by) { if (by.disabled) return; const [k, id] = by.dataset.buy.split(':'); return buyPart(k, id); }
   if (q('[data-buypow]')) return buyPower();
+  if (q('[data-merc]')) return mercModal();
+  const mb = q('[data-mercbuy]'); if (mb) { if (mb.disabled) return; return buyMerc(); }
+  if (q('[data-merctoggle]')) { S.merc.on = !S.merc.on; return mercChanged(); }
+  const mt = q('[data-merctree]'); if (mt) { S.merc.tree = mt.dataset.merctree; return mercChanged(); }
+  if (q('[data-mercdone]')) { save(); skillbar(); G.game.syncMerc(); return closeModal(); }
   const sb = q('[data-sk]'); if (sb) { if (sb.disabled) return; return buySkill(sb.dataset.sk); }
   if (q('[data-skreset]')) return resetSkills();
   const pb = q('[data-part]'); if (pb) {
@@ -398,6 +439,7 @@ document.addEventListener('click', e => {
   }
 });
 document.addEventListener('change', e => {
+  if (e.target.id === 'mercLook') { S.merc.look = e.target.value; return mercChanged(); }
   if (e.target.id === 'lookModel') {
     lookModel = e.target.value;
     prepModal();

@@ -51,12 +51,93 @@ game.refreshSkills = () => {
   // 第 17 輪：伐木工的體格 HP +1（R.hpB＝目前已加上去的量）
   const hb = R.sk.has('D7') ? 1 : 0, old = R.hpB || 0;
   if (hb !== old) { R.maxHp += hb - old; R.hp = Math.max(1, Math.min(R.maxHp, R.hp + Math.max(0, hb - old))); R.hpB = hb; }
+  game.syncMerc();
 };
 const gangN = () => has('C6') ? R.drones.length : 0;
 const effSpeed = () => R.st.speed * (1 + 0.1 * gangN());
 const effCrit = () => R.st.crit + 5 * gangN();
 const effDodge = () => Math.max(D.DODGE_MIN, Math.min(D.DODGE_MAX, R.st.dodge + 5 * gangN()));
 game.eff = () => R ? { speed: effSpeed(), crit: effCrit(), dodge: effDodge(), drones: R.drones.length } : null;
+
+// ---------------- 第 18 輪：傭兵 ----------------
+// 傭兵有自己一套「單機狀態」（位置、技能、計時、子彈、飛彈、圓鋸、砲台、無人機、假飛機、光環）。
+// 更新／繪製傭兵時把這些欄位跟 R 上的本機版本互換（asMerc），所有技能程式碼就能原封不動套用在傭兵身上。
+const CTX = ['pl', 'sk', 'st', 'tm', 'drones', 'party', 'aura', 'auraT', 'decoy', 'orbit', 'orbitKey', 'saws', 'sawParty', 'sawA', 'turrets', 'bullets', 'missiles'];
+const swapCtx = M => { for (const k of CTX) { const v = R[k]; R[k] = M.c[k]; M.c[k] = v; } };
+function asMerc(fn) {
+  const M = R && R.merc; if (!M || M.dead || R.inMerc) return undefined;
+  swapCtx(M); R.inMerc = true;
+  try { return fn(M); } finally { R.inMerc = false; swapCtx(M); }
+}
+game.asMerc = asMerc;
+const mercCfg = () => (G.S && G.S.merc) || {};
+const mercNodes = () => { const k = mercCfg().tree; return k ? ((G.S && G.S.skillNodes) || []).filter(id => id[0] === k) : []; };
+const freshTm = () => ({ A2: 0.3, A5: 0.5, A6: 1, B6: 0.5, C2: 1, C3: 1, C7: 1, E2: 0.5 });
+function mkMerc(kept) {
+  const st = game.stats(D.DEFAULT_LOADOUT);
+  return { hp: st.hearts, maxHp: st.hearts, dead: false, revive: 0, cd: 2, tree: mercCfg().tree || '', c: {
+    pl: { x: W / 2 + 44, y: H - 44, inv: 1, fire: 0.2, shield: 0 }, sk: new Set(mercNodes()), st, tm: freshTm(),
+    drones: kept ? kept.drones : [], party: null, aura: 0, auraT: 0, decoy: null, orbit: [], orbitKey: '', saws: [], sawParty: 0, sawA: 0,
+    turrets: kept ? kept.turrets : [], bullets: [], missiles: [] } };
+}
+// 傭兵陣亡／換體系：清掉它身上的東西
+function mercClear(M) { Object.assign(M.c, { drones: [], turrets: [], saws: [], orbit: [], orbitKey: '', decoy: null, party: null, aura: 0, sawParty: 0, bullets: [], missiles: [], tm: freshTm() }); }
+game.mercLook = () => { const m = mercCfg().look; return m ? Object.fromEntries(D.PART_TYPES.map(({ k }) => [k, `${m}-${k}`])) : game.look(); };
+game.syncMerc = () => {
+  if (!R || R.inMerc) return;
+  const M = mercCfg(), want = M.owned && M.on && R.phase !== 'train' && !R.train;
+  if (!want) { R.merc = null; return; }
+  if (!R.merc) R.merc = mkMerc();
+  const m = R.merc;
+  if (m.tree !== (M.tree || '')) { m.tree = M.tree || ''; mercClear(m); m.cd = 2; }
+  m.c.sk = new Set(mercNodes());
+};
+function mercDie() {
+  const M = R.merc, p = M.c.pl;
+  M.dead = true; M.revive = D.MERC.revive; mercClear(M);
+  boom(p.x, p.y, '#ffcf3a', 30); popText(p.x, p.y - 18, t('傭兵陣亡'), '#ffcf3a', 8);
+}
+function hurtMerc() {
+  const M = R.merc; if (!M || M.dead) return;
+  const p = M.c.pl; if (p.inv > 0 || p.shield > 0 || R.phase === 'over' || R.phase === 'clear') return;
+  if (Math.random() * 100 < asMerc(() => effDodge())) { p.inv = D.PLAYER.dodgeInv; popText(p.x, p.y - 18, t('閃避!'), '#ffcf3a'); return; }
+  M.hp--; p.inv = D.PLAYER.inv; boom(p.x, p.y, '#ffcf3a', 14);
+  asMerc(() => { if (has('D6')) for (let i = 0; i < SK.avengerN; i++) addSaw(p.x, p.y, Math.PI / 4 + i * Math.PI / 2, SK.kidT, 'D6'); });
+  if (M.hp <= 0) mercDie();
+}
+const mercBody = () => R.merc && !R.merc.dead ? R.merc.c.pl : null;
+// 傭兵 AI（在 asMerc 裡跑：R.pl＝傭兵、R.merc.c.pl＝本機）：跟著最近的敵人左右移動、閃開附近的敵彈與敵人、不疊在本機上
+function mercMove(dt) {
+  const m = R.pl, me = R.merc.c.pl, sp = effSpeed(), tg = nearest(m.x, m.y - 120);
+  let tx = tg ? tg.x + (tg === R.boss ? Math.sin(R.clock * 0.8) * 34 : 0) : (me.x < W / 2 ? W * 0.7 : W * 0.3), ty = H - 72;
+  if (Math.abs(tx - me.x) < 30) tx = me.x + (tx < me.x ? -32 : 32);
+  let vx = (tx - m.x) / 30, vy = (ty - m.y) / 30, ax = 0, ay = 0;
+  for (const b of R.ebullets) {
+    const rx = m.x - b.x, ry = m.y - b.y, d = Math.hypot(rx, ry);
+    if (d > 46 || d < 0.01) continue;
+    const bv = Math.hypot(b.vx, b.vy) || 1;
+    if ((b.vx * rx + b.vy * ry) / bv <= 0 && d > 14) continue;   // 已經飛走的子彈不管
+    const w = (46 - d) / 46; let px = -b.vy / bv, py = b.vx / bv;
+    if (px * rx + py * ry < 0) { px = -px; py = -py; }
+    ax += (px * 1.6 + rx / d * 0.6) * w; ay += (py * 1.6 + ry / d * 0.6) * w;
+  }
+  for (const e of R.enemies) { if (e.dead || e.dummy) continue; const rx = m.x - e.x, ry = m.y - e.y, d = Math.hypot(rx, ry); if (d < 36 && d > 0.01) { ax += rx / d * (36 - d) / 36 * 1.5; ay += ry / d * (36 - d) / 36 * 1.5; } }
+  if (m.x < 28) ax += (28 - m.x) / 28; else if (m.x > W - 28) ax -= (m.x - (W - 28)) / 28;   // 別被逼到牆角
+  let mx = vx + ax * 3, my = vy + ay * 3; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
+  m.x = Math.max(8, Math.min(W - 8, m.x + mx * sp * dt)); m.y = Math.max(H * 0.45, Math.min(H - 12, m.y + my * sp * dt));
+}
+function stepMerc(dt, fighting) {
+  const M = R.merc; if (!M) return;
+  if (M.dead) { M.revive -= dt; if (M.revive <= 0) { const kept = null; Object.assign(M, mkMerc(kept), { cd: 2 }); M.c.pl.inv = 2; popText(W / 2, H - 60, t('傭兵復活！'), '#ffcf3a', 9); } return; }
+  asMerc(() => {
+    const p = R.pl; p.inv = Math.max(0, p.inv - dt); M.cd = Math.max(0, M.cd - dt);
+    mercMove(dt);
+    if (R.phase !== 'clear') { p.fire -= dt; if (p.fire <= 0) { firePlayer(); p.fire = 1 / game.fireRate(R.st, R.power); } }
+    const act = D.SKILLS.find(q => q.id === M.tree + '1');
+    if (act && has(act.id) && M.cd <= 0 && fighting && (bossOn() || R.enemies.some(e => !e.dead && onScreen(e)))) { M.cd = act.cd; G.SKILL_FX[act.id](R); }   // 主動技能冷卻好就自動放
+    stepSkills(dt);
+  });
+}
 
 // ---------------- 開局／關卡 ----------------
 game.start = (stage = 1, keep) => {
@@ -67,20 +148,21 @@ game.start = (stage = 1, keep) => {
     bullets: [], ebullets: [], enemies: [], drops: [], fx: [], texts: [], missiles: [], blasts: [],
     drones: keep && keep.drones ? keep.drones.map(d => Object.assign({}, d, { x: W / 2, y: H - 50 })) : [],
     turrets: keep && keep.turrets ? keep.turrets.map(q => Object.assign({}, q)) : [], saws: [], orbit: [], sawA: 0, sawParty: 0, clock: 0,
-    decoy: null, party: null, aura: 0, auraT: 0, flash: 0,
+    decoy: null, party: null, aura: 0, auraT: 0, flash: 0, merc: null,
     tm: { A2: 0, A5: 0, A6: 0, B6: 0, C2: 1, C3: 1, C7: 1, E2: 0 },
     t: 0, waveT: 1, phase: 'play', phaseT: 0, boss: null,
     skillCd: Array(D.SKILL_SLOTS).fill(0), kills: 0, shake: 0, sk: new Set(),
   };
   G.terrain.start();
   game.refreshSkills();
+  if (keep && keep.merc && R.merc) { R.merc.c.drones = keep.merc.drones; R.merc.c.turrets = keep.merc.turrets; }   // 傭兵新一關直接復活、無人機砲台保留
   if (keep) R.hp = Math.min(R.maxHp, keep.hp);
   G.paused = false;
 };
 // ---------------- 第 14 輪：木頭人訓練場 ----------------
 // 一般遊戲狀態＋phase 'train'：不出怪、不出 Boss，放 n 隻打不壞的木頭人（R.enemies 裡 dummy:1），子彈、飛彈、光束、爆炸照常算
 game.train = (n = 1, pw = D.POWER_MAX, keepCfg) => {
-  game.start(1); R.phase = 'train'; R.power = pw;
+  game.start(1); R.phase = 'train'; R.power = pw; R.merc = null;
   R.train = Object.assign({ n, pw, auto: true }, keepCfg || {}, { run: false, total: 0, time: 0, br: {} });
   trainSpawn();
 };
@@ -100,8 +182,21 @@ game.trainReset = () => {
 game.trainSet = o => { const T = R && R.train; if (!T) return; Object.assign(T, o); T.run = false; game.trainReset(); };
 game.trainRun = on => { const T = R && R.train; if (!T) return; if (on) game.trainReset(); T.run = !!on; };
 
-game.nextStage = () => { const k = { score: R.score, hp: Math.min(R.maxHp, R.hp + 1), power: R.power, drones: R.drones.map(d => ({ slot: d.slot, hp: d.hp, max: d.max })), turrets: R.turrets.filter(q => q.hp > 0).map(q => ({ x: q.x, y: q.tyy != null ? q.tyy : q.y, hp: q.hp, max: q.max, src: q.src, ang: q.ang, fire: 0, mis: SK.uniGap })) }; game.start(R.stage + 1, k); };
+const keepDrones = a => a.map(d => ({ slot: d.slot, hp: d.hp, max: d.max }));
+const keepTurrets = a => a.filter(q => q.hp > 0).map(q => ({ x: q.x, y: q.tyy != null ? q.tyy : q.y, hp: q.hp, max: q.max, src: q.src, ang: q.ang, fire: 0, mis: SK.uniGap }));
+game.nextStage = () => {
+  const M = R.merc, k = { score: R.score, hp: Math.min(R.maxHp, R.hp + 1), power: R.power, drones: keepDrones(R.drones), turrets: keepTurrets(R.turrets),
+    merc: M && !M.dead ? { drones: keepDrones(M.c.drones), turrets: keepTurrets(M.c.turrets) } : null };
+  game.start(R.stage + 1, k);
+};
 const hpMul = () => 1 + (R.stage - 1) * D.STAGE_HP_STEP;
+// 第 18 輪：本機目前每秒火力（子彈數×傷害×暴擊期望值）；第 20 關起精英血量不再成長，且最多＝這個火力 × D.ELITE_KILL_T 秒
+game.dps = () => { const st = R.st, lv = R.power; return game.fireRate(st, lv) * lv * st.dmg * (1 + st.crit / 100 * (st.critDmg / 100 - 1)); };
+function eliteHp(d) {
+  const base = d.hp * D.ELITE_HP_MUL * D.TOUGH_MUL;
+  if (R.stage < D.ELITE_CAP_STAGE) return Math.ceil(base * hpMul());
+  return Math.max(1, Math.min(Math.ceil(base * (1 + (D.ELITE_CAP_STAGE - 1) * D.STAGE_HP_STEP)), Math.ceil(game.dps() * D.ELITE_KILL_T)));
+}
 
 // ---------------- 產生敵人 ----------------
 // 第 13 輪：小怪也有血量，每 D.MOB_HP_EVERY 關多 1 發（最多 D.MOB_HP_MAX 發基礎子彈）
@@ -112,7 +207,7 @@ function spawnEnemy(id, ex, ey, extra) {
   // 第 8 輪：大世界小怪原圖大小不一，縮放到約 28px 高（0.5 倍為一級）
   const sc = d.kind === 'px' ? Math.max(1, Math.min(2, Math.round(28 / Math.max(img.width, img.height) * 2) / 2)) : d.big ? 3 : SC;
   if (extra && extra.dive) extra.delay = (extra.delay || 0) + batchDelay; else ey += batchDy;
-  const e = Object.assign({ id, d, img, sc, flip: Math.random() < 0.5, w: img.width * sc, h: img.height * sc, x: ex, y: ey, x0: ex, hp: d.elite ? Math.ceil(d.hp * D.ELITE_HP_MUL * D.TOUGH_MUL * hpMul()) : mobHp(), age: 0, shot: d.shoot ? d.shoot * (0.5 + Math.random()) : 0, hit: 0, vx: 0, vy: d.sp }, extra || {});
+  const e = Object.assign({ id, d, img, sc, flip: Math.random() < 0.5, w: img.width * sc, h: img.height * sc, x: ex, y: ey, x0: ex, hp: d.elite ? eliteHp(d) : mobHp(), age: 0, shot: d.shoot ? d.shoot * (0.5 + Math.random()) : 0, hit: 0, vx: 0, vy: d.sp }, extra || {});
   R.enemies.push(e);
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
@@ -236,7 +331,8 @@ function addMissile(mx, my, ang, sp, units, o) {
 // 第 4 輪：敵方子彈統一 D.EBULLET 顏色
 function eShot(sx, sy, ang, sp) { R.ebullets.push({ x: sx, y: sy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp }); }
 // 敵人瞄準：有假飛機就打假飛機
-const aim = (sx, sy) => { const tg = R.decoy || R.pl; return Math.atan2(tg.y - sy, tg.x - sx); };
+// 第 18 輪：有傭兵時約 30% 的子彈瞄傭兵
+const aim = (sx, sy) => { const mb = mercBody(), tg = R.decoy || (R.merc && R.merc.c.decoy) || (mb && Math.random() < D.MERC.aimChance ? mb : R.pl); return Math.atan2(tg.y - sy, tg.x - sx); };
 
 // ---------------- 輸入 ----------------
 const keys = {};
@@ -474,7 +570,7 @@ function stepSkills(dt) {
     if (dc.hp <= 0 || dc.t > SK.decoyMaxT) { R.decoy = null; explode(dc.x, dc.y, 9999, SK.decoyDmg, true, 'C1'); R.shake = 0.5; }
   }
   // 無人機跟隨
-  R.drones.forEach(d => { const [tx, ty] = dronePos(d, p); d.x += (tx - d.x) * Math.min(1, dt * 12); d.y += (ty - d.y) * Math.min(1, dt * 12); });
+  R.drones.forEach(d => { const [tx, ty] = dronePos(d, p); d.x += (tx - d.x) * Math.min(1, dt * 12); d.y += (ty - d.y) * Math.min(1, dt * 12); d.inv = Math.max(0, (d.inv || 0) - dt); });
   // 飛彈
   const ny = has('A7');
   // 第 11 輪：filter 途中新生的飛彈（懷孕飛彈的小飛彈、寄生飛彈）先放進新陣列，最後再接回去（以前會被 filter 的結果蓋掉）
@@ -496,8 +592,50 @@ function stepSkills(dt) {
     return m.life > 0 && m.y > -30 && m.y < H + 30 && m.x > -30 && m.x < W + 30;
   });
   R.missiles = keepM.concat(R.missiles).slice(0, SK.missileCap);
-  R.blasts = R.blasts.filter(b => (b.life -= dt) > 0);
-  R.flash = Math.max(0, R.flash - dt);
+}
+
+// 第 18 輪：子彈移動＋打敵人包成函式，本機跑一次、傭兵（asMerc）再跑一次
+function stepBullets(dt) {
+  // 玩家子彈／紫光束移動（量子糾纏：碰邊反彈；量化交易：飛一段後轉上）
+  const edge = has('B3');
+  const oldB = R.bullets; R.bullets = [];   // 第 11 輪：碰邊時雙縫干涉新生的光束不要被 filter 吃掉
+  const keepB = oldB.filter(b => {
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (!b.beam) return b.y > -10 && b.y < H + 10 && b.x > -10 && b.x < W + 10;   // 第 17 輪：砲台會往下打，加下緣
+    b.life -= dt;
+    if (b.turn != null && (b.turn -= dt) <= 0) { b.turn = null; b.vx = 0; b.vy = -SK.beamSpeed; }
+    if (edge && b.b > 0) {
+      let hit = false;
+      // 第 6 輪：碰邊往畫面內隨機方向彈（全畫面亂竄）
+      let nx = 0, ny = 0;
+      if (b.x < 1 && b.vx < 0) nx = 1; else if (b.x > W - 1 && b.vx > 0) nx = -1;
+      if (b.y < 1 && b.vy < 0) ny = 1; else if (b.y > H - 1 && b.vy > 0) ny = -1;
+      if (nx || ny) { const base = Math.atan2(ny, nx), a = base + (Math.random() - 0.5) * 2.4; b.vx = Math.cos(a) * SK.beamSpeed; b.vy = Math.sin(a) * SK.beamSpeed; b.turn = null; b.last = null; bounced(b); }
+    }
+    return b.life > 0 && b.y > -10 && b.y < H + 10 && b.x > -10 && b.x < W + 10;
+  });
+  R.bullets = keepB.concat(R.bullets.slice(0, Math.max(0, SK.beamCap - keepB.length)));
+
+  // 子彈打敵人（紫光束：打到後折射向附近敵人）
+  R.bullets.forEach(b => {
+    if (b.used) return;
+    let tg = null;
+    for (const e of R.enemies) { if (e.dead || e === b.last || !onScreen(e) || !hitBox(b, e.x, e.y, e.w * 0.85, e.h * 0.85)) continue; tg = e; break; }
+    if (!tg && bossOn() && R.boss !== b.last && hitBox(b, R.boss.x, R.boss.y, R.boss.w * 0.8, R.boss.h * 0.8)) tg = R.boss;
+    if (!tg) return;
+    const h = b.beam ? roll(b.mul, true, has('B5') ? SK.tunnelFlat : 0) : roll(1, false, b.flat || 0, b.cadd || 0);
+    TAG = b.tag || (b.beam ? 'B2' : 'gun');
+    if (tg === R.boss) { hurtBoss(h, b.x, b.y); if (Math.random() < 0.3) boom(b.x, b.y, '#fff', 2); }
+    else hurtEnemy(tg, h);
+    if (b.beam && b.b > 0) {
+      b.last = tg;
+      const nx = nearest(b.x, b.y, tg), ang = nx ? Math.atan2(nx.y - b.y, nx.x - b.x) : Math.random() * Math.PI * 2;   // 第 6 輪：附近沒敵人就隨機方向
+      b.vx = Math.cos(ang) * SK.beamSpeed; b.vy = Math.sin(ang) * SK.beamSpeed;
+      boom(b.x, b.y, '#c8b8ff', 2);
+      bounced(b);
+    } else b.used = 1;
+  });
+  R.bullets = R.bullets.filter(b => !b.used);
 }
 
 // ---------------- 更新 ----------------
@@ -531,26 +669,10 @@ game.step = dt => {
   } else if (R.phase === 'warn' && R.phaseT > 2.2) spawnBoss();
 
   stepSkills(dt);
-
-  // 玩家子彈／紫光束移動（量子糾纏：碰邊反彈；量化交易：飛一段後轉上）
-  const edge = has('B3');
-  const oldB = R.bullets; R.bullets = [];   // 第 11 輪：碰邊時雙縫干涉新生的光束不要被 filter 吃掉
-  const keepB = oldB.filter(b => {
-    b.x += b.vx * dt; b.y += b.vy * dt;
-    if (!b.beam) return b.y > -10 && b.y < H + 10 && b.x > -10 && b.x < W + 10;   // 第 17 輪：砲台會往下打，加下緣
-    b.life -= dt;
-    if (b.turn != null && (b.turn -= dt) <= 0) { b.turn = null; b.vx = 0; b.vy = -SK.beamSpeed; }
-    if (edge && b.b > 0) {
-      let hit = false;
-      // 第 6 輪：碰邊往畫面內隨機方向彈（全畫面亂竄）
-      let nx = 0, ny = 0;
-      if (b.x < 1 && b.vx < 0) nx = 1; else if (b.x > W - 1 && b.vx > 0) nx = -1;
-      if (b.y < 1 && b.vy < 0) ny = 1; else if (b.y > H - 1 && b.vy > 0) ny = -1;
-      if (nx || ny) { const base = Math.atan2(ny, nx), a = base + (Math.random() - 0.5) * 2.4; b.vx = Math.cos(a) * SK.beamSpeed; b.vy = Math.sin(a) * SK.beamSpeed; b.turn = null; b.last = null; bounced(b); }
-    }
-    return b.life > 0 && b.y > -10 && b.y < H + 10 && b.x > -10 && b.x < W + 10;
-  });
-  R.bullets = keepB.concat(R.bullets.slice(0, Math.max(0, SK.beamCap - keepB.length)));
+  stepMerc(dt, R.phase === 'play' || R.phase === 'warn' || R.phase === 'boss');
+  R.blasts = R.blasts.filter(b => (b.life -= dt) > 0);
+  R.flash = Math.max(0, R.flash - dt);
+  stepBullets(dt); asMerc(() => stepBullets(dt));
 
   // 敵人
   R.enemies.forEach(e => {
@@ -565,30 +687,11 @@ game.step = dt => {
     else if (e.d.move === 'hop') e.y += e.vy * dt * (0.3 + 1.4 * Math.abs(Math.sin(e.age * 3.5)));   // 第 8 輪：蛙、沙蟲、章魚一跳一跳
     else e.y += e.vy * dt;
     if (e.d.shoot && e.y > 0 && e.y < H * 0.7) { e.shot -= dt; if (e.shot <= 0) { e.shot = e.d.shoot / (1 + (R.stage - 1) * 0.12); const a = aim(e.x, e.y); eShot(e.x, e.y + 8, a, 90 + R.stage * 6); if (e.d.big) { eShot(e.x, e.y + 8, a - 0.3, 90); eShot(e.x, e.y + 8, a + 0.3, 90); } } }
-    if (!e.dead && R.turrets.length) for (const q of R.turrets) if (q.hp > 0 && !q.fly && (q.bump || 0) <= R.clock && hitBox(q, e.x, e.y, e.w * 0.7 + 6, e.h * 0.7 + 6)) { q.bump = R.clock + 0.5; hitTurret(q); }
+    if (!e.dead) { bumpTurrets(e); asMerc(() => bumpTurrets(e)); }
+    const mb = mercBody(); if (!e.dead && mb && hitBox(mb, e.x, e.y, e.w * 0.7 + 6, e.h * 0.7 + 6)) { hurtMerc(); if (!e.d.big) e.hp = 0, e.dead = 1, boom(e.x, e.y, e.d.pal.m, 10); }
     if (!e.dead && !e.dummy && hitBox(p, e.x, e.y, e.w * 0.7 + 6, e.h * 0.7 + 6)) { hurtPlayer(); if (!e.d.big) e.hp = 0, e.dead = 1, boom(e.x, e.y, e.d.pal.m, 10); }
   });
 
-  // 子彈打敵人（紫光束：打到後折射向附近敵人）
-  R.bullets.forEach(b => {
-    if (b.used) return;
-    let tg = null;
-    for (const e of R.enemies) { if (e.dead || e === b.last || !onScreen(e) || !hitBox(b, e.x, e.y, e.w * 0.85, e.h * 0.85)) continue; tg = e; break; }
-    if (!tg && bossOn() && R.boss !== b.last && hitBox(b, R.boss.x, R.boss.y, R.boss.w * 0.8, R.boss.h * 0.8)) tg = R.boss;
-    if (!tg) return;
-    const h = b.beam ? roll(b.mul, true, has('B5') ? SK.tunnelFlat : 0) : roll(1, false, b.flat || 0, b.cadd || 0);
-    TAG = b.tag || (b.beam ? 'B2' : 'gun');
-    if (tg === R.boss) { hurtBoss(h, b.x, b.y); if (Math.random() < 0.3) boom(b.x, b.y, '#fff', 2); }
-    else hurtEnemy(tg, h);
-    if (b.beam && b.b > 0) {
-      b.last = tg;
-      const nx = nearest(b.x, b.y, tg), ang = nx ? Math.atan2(nx.y - b.y, nx.x - b.x) : Math.random() * Math.PI * 2;   // 第 6 輪：附近沒敵人就隨機方向
-      b.vx = Math.cos(ang) * SK.beamSpeed; b.vy = Math.sin(ang) * SK.beamSpeed;
-      boom(b.x, b.y, '#c8b8ff', 2);
-      bounced(b);
-    } else b.used = 1;
-  });
-  R.bullets = R.bullets.filter(b => !b.used);
   R.enemies = R.enemies.filter(e => !e.dead && e.y < H + 40 && e.x > -60 && e.x < W + 60);
 
   // Boss
@@ -608,29 +711,22 @@ game.step = dt => {
       }
     }
     if (hitBox(p, bs.x, bs.y, bs.w * 0.7, bs.h * 0.7)) hurtPlayer();
+    const mb = mercBody(); if (mb && hitBox(mb, bs.x, bs.y, bs.w * 0.7, bs.h * 0.7)) hurtMerc();
   }
 
   // 敵方子彈：先打假飛機、再打無人機（擋子彈）、最後才打本體
-  const gang = has('C6');
+  const mb = mercBody();
   R.ebullets = R.ebullets.filter(b => {
     if (b.dead) return false;
     b.x += b.vx * dt; b.y += b.vy * dt;
-    const dc = R.decoy;
-    if (dc && dc.hp > 0 && Math.abs(b.x - dc.x) < 12 && Math.abs(b.y - dc.y) < 12) { dc.hp--; boom(b.x, b.y, '#ffffff', 3); return false; }
-    for (const d of R.drones) {
-      if (d.hp <= 0 || Math.abs(b.x - d.x) > 8 || Math.abs(b.y - d.y) > 8) continue;
-      if (gang && Math.random() * 100 < effDodge()) continue;   // 飛機幫派：小飛機閃避＝本體
-      d.hp--; boom(b.x, b.y, '#00e5ff', 3);
-      if (d.hp <= 0) explode(d.x, d.y, SK.droneR, SK.droneDmg, true, 'C2');
-      return false;
-    }
-    for (const q of R.turrets) { if (q.hp > 0 && !q.fly && Math.abs(b.x - q.x) < 7 && Math.abs(b.y - q.y) < 7) { hitTurret(q); boom(b.x, b.y, '#7dff4f', 3); return false; } }
-    if (sawBlock(b)) return false;   // 第 17 輪：伐木派對的圓鋸、居合斬
+    if (blockShot(b) || asMerc(() => blockShot(b))) return false;   // 第 18 輪：傭兵的假飛機／無人機／砲台／圓鋸也會擋
+    if (mb && R.merc && !R.merc.dead && Math.abs(b.x - mb.x) < 5 && Math.abs(b.y - mb.y) < 6) { hurtMerc(); return false; }
     if (Math.abs(b.x - p.x) < 5 && Math.abs(b.y - p.y) < 6) { hurtPlayer(); return false; }
     return b.y > -10 && b.y < H + 10 && b.x > -10 && b.x < W + 10;
   });
   R.drones = R.drones.filter(d => d.hp > 0);
   R.turrets = R.turrets.filter(q => q.hp > 0);
+  if (R.merc) { R.merc.c.drones = R.merc.c.drones.filter(d => d.hp > 0); R.merc.c.turrets = R.merc.c.turrets.filter(q => q.hp > 0); }
 
   // 掉落物
   R.drops = R.drops.filter(d => {
@@ -643,13 +739,33 @@ game.step = dt => {
     return d.y < H + 10;
   });
 };
+// 敵人子彈被擋下：假飛機、無人機、砲台、圓鋸（在 asMerc 裡呼叫就是傭兵的）
+function blockShot(b) {
+  const dc = R.decoy;
+  if (dc && dc.hp > 0 && Math.abs(b.x - dc.x) < 12 && Math.abs(b.y - dc.y) < 12) { dc.hp--; boom(b.x, b.y, '#ffffff', 3); return true; }
+  const gang = has('C6');
+  for (const d of R.drones) {
+    if (d.hp <= 0 || Math.abs(b.x - d.x) > 8 || Math.abs(b.y - d.y) > 8) continue;
+    if (gang && Math.random() * 100 < effDodge()) continue;   // 飛機幫派：小飛機閃避＝本體
+    if (d.inv > 0) { boom(b.x, b.y, '#ffffff', 2); return true; }   // 第 18 輪：無敵 1 秒內照樣幫本機消子彈、不扣血
+    d.hp--; d.inv = SK.droneInv; boom(b.x, b.y, '#00e5ff', 3);
+    if (d.hp <= 0) explode(d.x, d.y, SK.droneR, SK.droneDmg, true, 'C2');
+    return true;
+  }
+  for (const q of R.turrets) { if (q.hp > 0 && !q.fly && Math.abs(b.x - q.x) < 7 && Math.abs(b.y - q.y) < 7) { hitTurret(q); boom(b.x, b.y, '#7dff4f', 3); return true; } }
+  return sawBlock(b);   // 第 17 輪：伐木派對的圓鋸、居合斬
+}
+function bumpTurrets(e) {
+  for (const q of R.turrets) if (q.hp > 0 && !q.fly && (q.bump || 0) <= R.clock && hitBox(q, e.x, e.y, e.w * 0.7 + 6, e.h * 0.7 + 6)) { q.bump = R.clock + 0.5; hitTurret(q); }
+}
 function bossDown() {
   const bs = R.boss;
   earn(1000 * R.stage); R.ebullets.length = 0; R.shake = 0.6;
   for (let i = 0; i < 6; i++) boom(bs.x + (Math.random() - 0.5) * bs.w, bs.y + (Math.random() - 0.5) * bs.h, '#ff7a00', 20);
   popText(bs.x, bs.y, '+$' + 1000 * R.stage, '#ffe600');
   R.enemies.forEach(e => { e.dead = 1; boom(e.x, e.y, e.d.pal.m, 8); }); R.enemies.length = 0;
-  R.party = null; R.decoy = null; R.saws = R.saws.filter(w => w.party); R.sawParty = Math.min(R.sawParty, 0.01);
+  const tidy = () => { R.party = null; R.decoy = null; R.saws = R.saws.filter(w => w.party); R.sawParty = Math.min(R.sawParty, 0.01); };
+  tidy(); asMerc(tidy);
   R.phase = 'clear'; R.phaseT = 0;
 }
 
@@ -698,6 +814,33 @@ function drawBeam(b) {
   x.strokeStyle = '#6a3dff'; x.lineWidth = 3; x.beginPath(); x.moveTo(b.x - ux * 9, b.y - uy * 9); x.lineTo(b.x, b.y); x.stroke();
   x.strokeStyle = '#e6dcff'; x.lineWidth = 1; x.beginPath(); x.moveTo(b.x - ux * 8, b.y - uy * 8); x.lineTo(b.x, b.y); x.stroke();
 }
+// 第 18 輪：一架飛機的子彈／飛彈／砲台（R 目前是誰就畫誰）
+function drawShots() {
+  R.bullets.forEach(b => { if (b.beam) return drawBeam(b); x.fillStyle = '#ffe600'; x.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 4, 3, 8); x.fillStyle = '#fff'; x.fillRect(Math.round(b.x), Math.round(b.y) - 3, 1, 6); });
+  R.missiles.forEach(drawMissile);
+  R.turrets.forEach(drawTurret);
+}
+// 一架飛機本體＋假飛機、無人機、圓鋸、光環／護盾；M＝傭兵（畫金色血條）
+function drawBody(plane, M) {
+  const p = R.pl;
+  if (R.decoy) { const dc = R.decoy; x.globalAlpha = 0.85; x.drawImage(plane, Math.round(dc.x - 17), Math.round(dc.y - 15), 34, 30); x.globalAlpha = 1; for (let i = 0; i < SK.decoyHp; i++) { x.fillStyle = i < dc.hp ? '#7dff4f' : '#12002b'; x.fillRect(Math.round(dc.x) - 10 + i * 4, Math.round(dc.y) + 17, 3, 2); } }
+  R.drones.forEach(d => {
+    const dx = Math.round(d.x), dy = Math.round(d.y);
+    if (d.inv > 0 && Math.floor(d.inv * 15) % 2) return;   // 無敵中閃爍
+    if (d.slot === 'F') x.drawImage(A.flash(plane), dx - 11, dy - 10, 22, 20);
+    x.drawImage(plane, dx - 8, dy - 7, 17, 15);
+    for (let i = 0; i < d.max; i++) { x.fillStyle = i < d.hp ? '#00e5ff' : '#12002b'; x.fillRect(dx - d.max + i * 2, dy + 9, 1, 2); }
+  });
+  if (R.orbit.length && R.sawParty <= 0 && has('D2')) R.orbit.forEach(w => drawSaw(w.x, w.y, w.rot, 0));
+  R.saws.forEach(w => drawSaw(w.x, w.y, w.rot, w.party ? 1 : 2));
+  if (R.phase !== 'over' && !(p.inv > 0 && Math.floor(p.inv * 15) % 2)) {
+    x.fillStyle = Math.random() < 0.5 ? '#ff7a00' : '#ffe600'; x.fillRect(Math.round(p.x) - 2, Math.round(p.y) + 14, 4, 3 + Math.floor(Math.random() * 5));
+    x.drawImage(plane, Math.round(p.x - 17), Math.round(p.y - 15), 34, 30);
+  }
+  if (M) for (let i = 0; i < M.maxHp; i++) { x.fillStyle = i < M.hp ? '#ffcf3a' : '#12002b'; x.fillRect(Math.round(p.x) - M.maxHp * 2 + i * 4, Math.round(p.y) + 17, 3, 2); }
+  if (R.aura > 0) { const r = SK.auraR + Math.sin(performance.now() / 60) * 2; x.globalAlpha = 0.35; x.fillStyle = '#6a3dff'; x.beginPath(); x.arc(p.x, p.y, r, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; x.strokeStyle = '#e6dcff'; x.lineWidth = 2; x.stroke(); }
+  else if (p.shield > 0) { x.globalAlpha = 0.5 + 0.3 * Math.sin(performance.now() / 50); x.strokeStyle = M ? '#ffcf3a' : '#00e5ff'; x.lineWidth = 2; x.beginPath(); x.arc(p.x, p.y, 20, 0, Math.PI * 2); x.stroke(); x.globalAlpha = 1; }
+}
 function draw() {
   x.setTransform(K, 0, 0, K, 0, 0);
   x.save();
@@ -720,31 +863,13 @@ function draw() {
     x.fillStyle = '#ffe600'; x.fillRect(12, 26, (W - 24) * bs.hp / bs.max, 2);
     txt(t(bs.d.n), W / 2, 44, 10, '#ffe600');
   }
-  R.bullets.forEach(b => { if (b.beam) return drawBeam(b); x.fillStyle = '#ffe600'; x.fillRect(Math.round(b.x) - 1, Math.round(b.y) - 4, 3, 8); x.fillStyle = '#fff'; x.fillRect(Math.round(b.x), Math.round(b.y) - 3, 1, 6); });
-  R.missiles.forEach(drawMissile);
-  R.turrets.forEach(drawTurret);
+  // 第 18 輪：本機／傭兵的子彈、飛彈、砲台各畫一次（傭兵用 asMerc 換成它的那份）
+  drawShots(); asMerc(drawShots);
   R.blasts.forEach(b => { if (!b.r) return; const k = 1 - b.life / b.max; x.globalAlpha = 0.6 * (1 - k); x.strokeStyle = '#ffe600'; x.lineWidth = 3; x.beginPath(); x.arc(b.x, b.y, b.r * (0.4 + 0.6 * k), 0, Math.PI * 2); x.stroke(); x.fillStyle = '#ff7a00'; x.globalAlpha = 0.25 * (1 - k); x.fill(); x.globalAlpha = 1; });
   const EB = D.EBULLET, pulse = Math.floor(performance.now() / 120) % 2;
   R.ebullets.forEach(b => { const bx = Math.round(b.x), by = Math.round(b.y); x.fillStyle = EB.edge; x.fillRect(bx - 4, by - 3, 8, 6); x.fillRect(bx - 3, by - 4, 6, 8); x.fillStyle = EB.fill; x.fillRect(bx - 3, by - 2, 6, 4); x.fillRect(bx - 2, by - 3, 4, 6); x.fillStyle = EB.core; x.fillRect(bx - 1 - pulse, by - 1, 2 + pulse, 2); });
-  const p = R.pl, plane = A.plane(game.look());
-  // 假飛機
-  if (R.decoy) { const dc = R.decoy; x.globalAlpha = 0.85; x.drawImage(plane, Math.round(dc.x - 17), Math.round(dc.y - 15), 34, 30); x.globalAlpha = 1; for (let i = 0; i < SK.decoyHp; i++) { x.fillStyle = i < dc.hp ? '#7dff4f' : '#12002b'; x.fillRect(Math.round(dc.x) - 10 + i * 4, Math.round(dc.y) + 17, 3, 2); } }
-  // 無人機
-  R.drones.forEach(d => {
-    const dx = Math.round(d.x), dy = Math.round(d.y);
-    if (d.slot === 'F') x.drawImage(A.flash(plane), dx - 11, dy - 10, 22, 20);
-    x.drawImage(plane, dx - 8, dy - 7, 17, 15);
-    for (let i = 0; i < d.max; i++) { x.fillStyle = i < d.hp ? '#00e5ff' : '#12002b'; x.fillRect(dx - d.max + i * 2, dy + 9, 1, 2); }
-  });
-  if (R.orbit.length && R.sawParty <= 0 && has('D2')) R.orbit.forEach(w => drawSaw(w.x, w.y, w.rot, 0));
-  R.saws.forEach(w => drawSaw(w.x, w.y, w.rot, w.party ? 1 : 2));
-  if (R.phase !== 'over' && !(p.inv > 0 && Math.floor(p.inv * 15) % 2)) {
-    x.fillStyle = Math.random() < 0.5 ? '#ff7a00' : '#ffe600'; x.fillRect(Math.round(p.x) - 2, Math.round(p.y) + 14, 4, 3 + Math.floor(Math.random() * 5));
-    x.drawImage(plane, Math.round(p.x - 17), Math.round(p.y - 15), 34, 30);
-  }
-  // 量子光環／無敵護盾
-  if (R.aura > 0) { const r = SK.auraR + Math.sin(performance.now() / 60) * 2; x.globalAlpha = 0.35; x.fillStyle = '#6a3dff'; x.beginPath(); x.arc(p.x, p.y, r, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; x.strokeStyle = '#e6dcff'; x.lineWidth = 2; x.stroke(); }
-  else if (p.shield > 0) { x.globalAlpha = 0.5 + 0.3 * Math.sin(performance.now() / 50); x.strokeStyle = '#00e5ff'; x.lineWidth = 2; x.beginPath(); x.arc(p.x, p.y, 20, 0, Math.PI * 2); x.stroke(); x.globalAlpha = 1; }
+  asMerc(M => drawBody(A.mercPlane(game.mercLook()), M));
+  drawBody(A.plane(game.look()), null);
   R.fx.forEach(f => { x.fillStyle = f.col; x.fillRect(Math.round(f.x), Math.round(f.y), f.sz, f.sz); });
   if (R.flash > 0) { x.globalAlpha = R.flash * 1.5; x.fillStyle = '#fff3c0'; x.fillRect(0, 0, W, H); x.globalAlpha = 1; }
   R.texts.forEach(o => txt(o.s, o.x, o.y, o.size, o.col));
@@ -753,6 +878,7 @@ function draw() {
   for (let i = 0; i < R.maxHp; i++) { x.globalAlpha = i < R.hp ? 1 : 0.25; x.drawImage(HEART, 6 + i * 16, 6, 14, 14); }
   x.globalAlpha = 1;
   txt('PWR ' + (R.power >= D.POWER_MAX ? 'MAX' : R.power), W - 6, 13, 9, '#7dff4f', 'right');
+  if (R.merc && R.merc.dead) txt(t('傭兵復活 {n}', { n: Math.ceil(R.merc.revive) }), W - 6, 27, 8, '#ffcf3a', 'right');
   if (R.phase === 'play') { x.fillStyle = '#12002b'; x.fillRect(6, H - 8, W - 12, 4); x.fillStyle = '#ffe600'; x.fillRect(6, H - 8, (W - 12) * Math.min(1, R.t / D.STAGE_LEN), 4); }
   if (R.phase === 'warn' && Math.floor(R.phaseT * 4) % 2 === 0) { x.fillStyle = 'rgba(255,0,60,.35)'; x.fillRect(0, H / 2 - 22, W, 44); txt('WARNING!!', W / 2, H / 2 - 6, 18, '#ffe600'); txt(t('關底頭目來襲'), W / 2, H / 2 + 12, 9, '#fff'); }
   if (R.phase === 'play' && R.t < 2) txt('STAGE ' + R.stage, W / 2, H / 2 - 20, 20, '#ffe600');

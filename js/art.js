@@ -431,6 +431,25 @@ A.part = (type, id) => {
   const rows = type === 'wing' ? half : half.map(row => row + [...row].reverse().join(''));
   return A.sprite(rows, pal, key);
 };
+// 第 18 輪：傭兵飛機＝同一組像素圖，外框保留、其餘依亮度重新上色成鐵灰＋金
+const mercCache = new Map();
+A.mercPlane = lo => {
+  const key = [lo.nose, lo.body, lo.wing, lo.tail].join(':');
+  if (mercCache.has(key)) return mercCache.get(key);
+  const src = A.plane(lo), c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  const img = x.getImageData(0, 0, c.width, c.height), d = img.data, M = G.D.MERC.color;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
+    if (l < 0.16) continue;   // 外框
+    const [a, b, k] = l < 0.62 ? [M.dark, M.mid, (l - 0.16) / 0.46] : [M.mid, M.hi, (l - 0.62) / 0.38];
+    for (let j = 0; j < 3; j++) d[i + j] = a[j] + (b[j] - a[j]) * k;
+  }
+  x.putImageData(img, 0, 0);
+  mercCache.set(key, c);
+  return c;
+};
 A.plane = lo => {
   const key = [lo.nose, lo.body, lo.wing, lo.tail].join(':');
   if (planeCache.has(key)) return planeCache.get(key);

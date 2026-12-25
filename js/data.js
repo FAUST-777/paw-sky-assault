@@ -129,6 +129,7 @@ D.STAGE_LEN = 38;                 // 每關幾秒後出 Boss
 D.ELITE_HP_MUL = 10;
 D.TOUGH_MUL = 0.6;                 // 第 6 輪 ×6 → 第 12 輪 ×1.2 → 第 13 輪基礎傷害 10→5，跟著減半維持擊殺時間
 D.BOSS_HP_MUL = 3;                 // 以實際原有血量為基準，精英怪沿用 TOUGH_MUL
+D.ELITE_CAP_STAGE = 20; D.ELITE_KILL_T = 1;   // 第 18 輪：第 20 關起精英不再長血，且最多＝本機約 1 秒火力（出現後約 1 秒死）
 D.STAGE_HP_STEP = 0.12;            // 第 12 輪：每關敵人血量 +12%（原本 +35%）
 D.CLEAR_COUNTDOWN = 5;             // 第 6 輪：過關畫面倒數幾秒自動進下一關
 
@@ -332,7 +333,7 @@ D.SK = {
   auraT: 3, auraR: 36, auraDmg: 1, auraTick: 0.25,
   beamBounce: 0, entangleBounce: 2, tradeGap: 1, tradeSide: 200, tradeLeg: 90,   // 量化交易：側飛速度、側飛距離（之後 90 度轉上）
   decoyInv: 1, decoyHp: 5, decoyDmg: 1, decoyMaxT: 12,
-  droneGap: 10, tankGap: 8, worldGap: 10, fastGap: 4, droneHp: 2, tankHp: 5, droneR: 36, droneDmg: 1, droneLvMax: 3,
+  droneGap: 10, tankGap: 8, worldGap: 10, fastGap: 4, droneHp: 2, tankHp: 5, droneInv: 1,   /* 第 18 輪：無人機被打後無敵 1 秒（期間照樣擋子彈） */ droneR: 36, droneDmg: 1, droneLvMax: 3,
 };
 // 第 17 輪：伐木電鋸狗。ORBIT[Power-1]＝每層幾個圓鋸（第 1、3 層順時針，第 2 層逆時針）
 Object.assign(D.SK, {
@@ -345,6 +346,8 @@ Object.assign(D.SK, {
 });
 D.ORBIT = [[2], [2, 1], [3, 2], [4, 2, 1], [4, 3, 2]];
 D.DMG_SRC.E2 = '砲台子彈';
+// 第 18 輪：傭兵。能力值一律基礎（D.DEFAULT_LOADOUT），外觀用本機有的機型，顏色強制改成鐵灰＋金（不會跟本機搞混）
+D.MERC = { price: 30000, revive: 30, aimChance: 0.3, color: { dark: [46, 52, 64], mid: [122, 132, 148], hi: [255, 207, 58] } };
 D.DRONE_SLOTS = { L1: [-22, 6], R1: [22, 6], L2: [-40, 14], R2: [40, 14], F: [0, -30] };
 
 D.OTHER_GAMES = [
