@@ -66,7 +66,7 @@ a.donate{display:inline-block;background:#ff2e88;color:#fff;border:3px solid #12
 @keyframes tin{from{transform:translateY(-8px);opacity:0}}
 /* 第 4 輪：能力值 8 格、整備分頁、商店 */
 .pstats{grid-template-columns:repeat(4,1fr)}.pstats div{font-size:11px}.pstats b{font-size:14px}
-.tabs{display:flex;gap:6px;align-items:center;margin:6px 0}.tabs button{padding:6px 10px;box-shadow:2px 2px 0 #12002b;background:#2a0066;color:#fff}.tabs button.on{background:#ffe600;color:#12002b}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}.tabs button{padding:6px 10px;box-shadow:2px 2px 0 #12002b;background:#2a0066;color:#fff}.tabs button.on{background:#ffe600;color:#12002b}
 .wallet{margin-left:auto;color:#ffe600;font-weight:800;font-size:13px}
 .shoprow{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:12px}.shoprow span{flex:1}.shoprow small{display:block;font-size:11px}
 .shoprow canvas{width:40px;height:28px;image-rendering:pixelated;object-fit:contain}.shoprow em{font-style:normal;color:#7dff4f}
@@ -121,12 +121,8 @@ a.donate{display:inline-block;background:#ff2e88;color:#fff;border:3px solid #12
 .trpct{position:relative;min-width:70px;height:14px;background:#12002b;border:1px solid #4b2d8f}
 .trpct i{position:absolute;inset:0 auto 0 0;background:#7a4dff}
 .trpct span{position:relative;padding-left:3px;font-size:10px}
-/* 第 18 輪：底部分兩行（整備＋傭兵／主動技能）、傭兵視窗 */
-#skillbar{flex-direction:column;align-items:center;gap:6px;padding:6px 8px}
-.sbrow{display:flex;gap:8px;justify-content:center;width:100%}
-.sbrow.mgmt .mbtn{flex:1;max-width:180px;padding:6px 8px;font-size:13px;background:#12002b;color:#ffe600;border:3px solid #ffe600;box-shadow:3px 3px 0 #000;display:flex;align-items:center;justify-content:center;gap:6px}
-.sbrow.mgmt .mbtn small{font-size:10px;color:#b9adde}
-.sbrow.mgmt .mbtn.merc{color:#ffcf3a;border-color:#8a7a3a}.sbrow.mgmt .mbtn.merc.on{border-color:#ffcf3a}.sbrow.mgmt .mbtn.merc.on small{color:#7dff4f}
-#mercCv{width:136px;height:120px;image-rendering:pixelated}
+/* 第 18 輪：傭兵；第 19 輪：併進整備分頁，底部回到一排 */
+.mhead{display:flex;gap:10px;align-items:center;margin-bottom:8px}.mhead>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.mhead canvas{width:102px;height:90px;image-rendering:pixelated;flex:none}.mhead button{padding:6px 8px;font-size:12px}
 .mtrees{display:flex;flex-wrap:wrap;gap:6px}.mtrees button{padding:6px 8px;font-size:12px}.mtrees small{font-size:10px}
 .mlook{width:100%;background:#12002b;color:#fff;border:3px solid #ffcf3a;padding:6px;font:inherit}
