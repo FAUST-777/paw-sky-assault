@@ -296,18 +296,18 @@ D.TREES = [
     { id: 'D1', n: '伐木派對', active: true, desc: '無敵 1.5 秒／CD 10 秒：把身邊環繞圓鋸 ×2 的數量噴發出去（至少 4 個），碰到螢幕邊緣會反彈、會消除敵人子彈，2 秒後飛回身邊環繞' },
     { id: 'D2', n: '圓鋸風暴', desc: '不再發射子彈，改成圓鋸環繞飛機（傷害 5＋5＝10）。Power 1：第一層順時針 2 個／2：再加第二層逆時針 1 個／3：3＋2 個／4：4＋2＋第三層順時針 1 個／5：4＋3＋2 個' },
     { id: 'D3', n: '居合斬', desc: '環繞圓鋸碰到敵人子彈，有 25% 機率消除' },
-    { id: 'D4', n: '圓鋸胎教', desc: '圓鋸打到敵人有 66% 機率噴出 1 個圓鋸（傷害 10），碰到螢幕邊緣會反彈，持續 6 秒' },
+    { id: 'D4', n: '圓鋸胎教', desc: '圓鋸打到敵人有 66% 機率噴出 1 個圓鋸（傷害 5），碰到螢幕邊緣會反彈，持續 6 秒' },
     { id: 'D5', n: '圓鋸颱風', desc: '環繞圓鋸轉速 +33%' },
-    { id: 'D6', n: '復仇者聯盟', desc: '飛機本體受到傷害時往四面八方噴出 8 個圓鋸（傷害 10），碰到螢幕邊緣會反彈，持續 6 秒' },
+    { id: 'D6', n: '復仇者聯盟', desc: '飛機本體受到傷害時往四面八方噴出 8 個圓鋸（傷害 5），碰到螢幕邊緣會反彈，持續 6 秒' },
     { id: 'D7', n: '伐木工的體格', desc: '飛機最大 HP +1' },
   ] },
   // 第 17 輪：不孤單砲台（R.turrets，過關保留）
   { k: 'E', n: '不孤單砲台', i: '🎯', nodes: [
-    { id: 'E1', n: '砲台買1送1', active: true, desc: '無敵 1.5 秒／CD 20 秒：額外丟出 1 個永久砲台（不佔砲台放送的數量，沒有上限）' },
+    { id: 'E1', n: '砲台買1送1', active: true, desc: '無敵 1.5 秒／CD 20 秒：額外丟出 1 個永久砲台（不佔砲台放送的數量，每台飛機最多 15 座）' },
     { id: 'E2', n: '砲台放送', desc: '飛機不再發射子彈，改成往前丟出永久砲台：血量 2、會瞄準敵人發射一般子彈（固定 LV2）。Power 1～5 最多同時 2～6 台' },
     { id: 'E3', n: '砲台鍛鍊', desc: '全部砲台血量 +1' },
     { id: 'E4', n: '砲台復仇', desc: '砲台被打爆時爆炸，範圍傷害（1 顆子彈）並消除敵人子彈' },
-    { id: 'E5', n: '砲台富二代', desc: '砲台爆炸後有 50% 機率噴出 2 台新砲台（不佔砲台放送的數量，沒有上限）' },
+    { id: 'E5', n: '砲台富二代', desc: '砲台爆炸後有 50% 機率噴出 2 台新砲台（不佔砲台放送的數量，每台飛機最多 15 座）' },
     { id: 'E6', n: '砲台讀大學', desc: '每台砲台每 3 秒發射 1 枚追蹤飛彈（1 顆子彈傷害）；有開啟飛彈快遞體系時，享有莽撞、跨年、寄生的飛彈加成' },
     { id: 'E7', n: '砲台讀麻省理工', desc: '砲台的子彈與飛彈傷害 +1、暴率 +25%' },
   ] },
@@ -337,11 +337,11 @@ D.SK = {
 };
 // 第 17 輪：伐木電鋸狗。ORBIT[Power-1]＝每層幾個圓鋸（第 1、3 層順時針，第 2 層逆時針）
 Object.assign(D.SK, {
-  sawUnits: 2, sawR: 5, orbitR: [22, 36, 50], orbitSpin: 4.5, typhoon: 1.33, sawHitGap: 0.1,
+  sawUnits: 2, kidUnits: 1, sawR: 5, orbitR: [22, 36, 50], orbitSpin: 4.5, typhoon: 1.33, sawHitGap: 0.1,
   sawPartyInv: 1.5, sawPartyT: 2, sawPartyMin: 4, sawSpeed: 230, sawCap: 80,
   iaiChance: 25, kidChance: 66, kidT: 6, kidHitGap: 0.4, avengerN: 8,
   // 不孤單砲台
-  turretHp: 2, turretGap: 0.8, turretFire: 0.32, turretLv: 2, turretThrow: 220,
+  turretHp: 2, turretCap: 15, turretGap: 0.8, turretFire: 0.32, turretLv: 2, turretThrow: 220,
   turretBoomR: 34, turretBoomDmg: 1, heirChance: 50, uniGap: 3, uniDmg: 1, mitDmg: 1, mitCrit: 25, partyTurretInv: 1.5,
 });
 D.ORBIT = [[2], [2, 1], [3, 2], [4, 2, 1], [4, 3, 2]];

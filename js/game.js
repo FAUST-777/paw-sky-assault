@@ -432,7 +432,7 @@ function addSaw(sx, sy, ang, life, tag, o) {
   R.saws.push(Object.assign({ x: sx, y: sy, vx: Math.cos(ang) * SK.sawSpeed, vy: Math.sin(ang) * SK.sawSpeed, life, tag, rot: 0, gap: SK.kidHitGap, hits: new WeakMap() }, o || {}));
 }
 // 復仇者聯盟：往四面八方平均噴出（不受 sawCap 限制，免得胎教圓鋸佔滿時噴不出來）
-function avenge(p) { for (let i = 0; i < SK.avengerN; i++) addSaw(p.x, p.y, Math.PI / 8 + i * Math.PI * 2 / SK.avengerN, SK.kidT, 'D6', { free: 1 }); }
+function avenge(p) { for (let i = 0; i < SK.avengerN; i++) addSaw(p.x, p.y, Math.PI / 8 + i * Math.PI * 2 / SK.avengerN, SK.kidT, 'D6', { free: 1, units: SK.kidUnits }); }
 function sawParty() {
   syncOrbit();
   const n = Math.max(SK.sawPartyMin, R.orbit.length * 2), p = R.pl;
@@ -445,13 +445,13 @@ function sawHit(w, kid) {
   for (const e of R.enemies) {
     if (e.dead || !onScreen(e) || Math.hypot(e.x - w.x, e.y - w.y) > rr + Math.max(e.w, e.h) * 0.4) continue;
     if ((w.hits.get(e) || 0) > now) continue;
-    w.hits.set(e, now + (w.gap || SK.sawHitGap)); TAG = w.tag; hurtEnemy(e, roll(SK.sawUnits)); boom(w.x, w.y, '#e8e8e8', 2);
-    if (kid && has('D4') && Math.random() * 100 < SK.kidChance) addSaw(w.x, w.y, Math.random() * Math.PI * 2, SK.kidT, 'D4');
+    w.hits.set(e, now + (w.gap || SK.sawHitGap)); TAG = w.tag; hurtEnemy(e, roll(w.units || SK.sawUnits)); boom(w.x, w.y, '#e8e8e8', 2);
+    if (kid && has('D4') && Math.random() * 100 < SK.kidChance) addSaw(w.x, w.y, Math.random() * Math.PI * 2, SK.kidT, 'D4', { units: SK.kidUnits });
   }
   const bs = R.boss;
   if (bossOn() && Math.abs(bs.x - w.x) < rr + bs.w * 0.4 && Math.abs(bs.y - w.y) < rr + bs.h * 0.4 && (w.hits.get(bs) || 0) <= now) {
-    w.hits.set(bs, now + (w.gap || SK.sawHitGap)); TAG = w.tag; hurtBoss(roll(SK.sawUnits), w.x, w.y);
-    if (kid && has('D4') && Math.random() * 100 < SK.kidChance) addSaw(w.x, w.y, Math.random() * Math.PI * 2, SK.kidT, 'D4');
+    w.hits.set(bs, now + (w.gap || SK.sawHitGap)); TAG = w.tag; hurtBoss(roll(w.units || SK.sawUnits), w.x, w.y);
+    if (kid && has('D4') && Math.random() * 100 < SK.kidChance) addSaw(w.x, w.y, Math.random() * Math.PI * 2, SK.kidT, 'D4', { units: SK.kidUnits });
   }
 }
 function stepSaws(dt, fighting) {
@@ -488,9 +488,10 @@ function sawBlock(b) {
 }
 
 // ---------------- 第 17 輪：不孤單砲台 ----------------
-// R.turrets：src＝'E2' 砲台放送（佔 Power+1 的名額）／'E1' 買1送1／'E5' 富二代（這兩種不佔名額，第 20 輪起沒有總數上限）；fly＝丟出去飛行中（還不會打、也不會被打）
+// R.turrets：src＝'E2' 砲台放送（佔 Power+1 的名額）／'E1' 買1送1／'E5' 富二代（這兩種不佔名額）；第 21 輪：每台飛機全部加起來最多 SK.turretCap 座；fly＝丟出去飛行中（還不會打、也不會被打）
 const turretMax = () => SK.turretHp + (has('E3') ? 1 : 0);
 function throwTurret(sx, sy, tx, ty, src) {
+  if (R.turrets.filter(q => q.hp > 0).length >= SK.turretCap) return;   // R.turrets 是目前這台飛機自己的
   const hp = turretMax();
   R.turrets.push({ x: sx, y: sy, tx: Math.max(10, Math.min(W - 10, tx)), tyy: Math.max(36, Math.min(H - 30, ty)), fly: 1, hp, max: hp, src, ang: -Math.PI / 2, fire: Math.random() * SK.turretFire, mis: SK.uniGap * Math.random() });
 }
