@@ -92,7 +92,10 @@ ui.hudTick = () => {
   if (stLabel !== lastStage) { $('#stageTxt').textContent = stLabel; lastStage = stLabel; }
   trainTick();
   // 技能冷卻
-  S.loadout.skills.forEach((sid, i) => { const d = skillDef(sid), c = document.getElementById('cd' + i); if (c) c.style.transform = `scaleY(${R && d && d.cd ? R.skillCd[i] / d.cd : 0})`; });
+  S.loadout.skills.forEach((sid, i) => { const d = skillDef(sid), c = document.getElementById('cd' + i); if (!c) return;
+    const cd = R && d.cd ? R.skillCd[i] : 0, live = R && $('#title').hidden && S.skillNodes.includes(sid);
+    c.style.transform = `scaleY(${d.cd ? cd / d.cd : 0})`;
+    c.parentNode.classList.toggle('cooling', cd > 0); c.parentNode.classList.toggle('ready', !!live && cd <= 0); });   // 第 20 輪：CD 中反灰、好了亮紅點
 };
 const skillDef = id => D.SKILLS.find(s => s.id === id);
 function skillbar() {

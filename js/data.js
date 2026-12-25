@@ -267,7 +267,7 @@ D.TREES = [
   { k: 'A', n: '飛彈快遞', i: '🚀', nodes: [
     { id: 'A1', n: '飛彈派對', active: true, desc: '無敵 2 秒／CD 20 秒：2 秒內發射 20 顆飛彈平均炸滿全場，每顆爆炸 1 顆子彈傷害並清除敵人子彈' },
     { id: 'A2', n: '自動飛彈倉', desc: '每 0.6 秒左右各發射 1 顆追蹤小飛彈（1 顆子彈傷害）' },
-    { id: 'A3', n: '飛彈寄生', desc: '任何方式殺死敵人，敵人原地散開 3 顆追蹤飛彈' },
+    { id: 'A3', n: '飛彈寄生', desc: '任何方式殺死敵人，敵人原地散開 5 顆追蹤飛彈' },
     { id: 'A4', n: '莽撞飛彈', desc: '所有飛彈飛行速度 +33%' },
     { id: 'A5', n: '飛彈特價', desc: '每 1 秒左右各丟出 5 顆高速飛彈往正前方（1 顆子彈傷害）' },
     { id: 'A6', n: '懷孕飛彈', desc: '每 2 秒發出大飛彈，往前一小段後爆炸消除子彈，再 360 度噴出 6 顆追蹤飛彈（爆炸與小飛彈都是 1 顆子彈傷害）' },
@@ -284,31 +284,31 @@ D.TREES = [
   ] },
   { k: 'C', n: '3D列印', i: '🖨', nodes: [
     { id: 'C1', n: '印出假體', active: true, desc: '無敵 1 秒／CD 24 秒：印出一台假飛機飛到前方停住吸引砲火，被打 5 下後全螢幕大爆炸，消除子彈並造成 1 顆子彈傷害' },
-    { id: 'C2', n: '列印無人機', desc: '每 10 秒在左右各補 1 台永久小飛機：擋子彈、血量 2、爆掉中範圍爆炸（1 顆子彈傷害）消除子彈，跟著本體發射 LV1 子彈' },
-    { id: 'C3', n: '列印肉盾無人機', desc: '每 8 秒在正前方補 1 台永久小飛機：擋子彈、血量 5、爆掉中範圍爆炸消除子彈' },
+    { id: 'C2', n: '列印無人機', desc: '每 6 秒在左右各補 1 台永久小飛機：擋子彈、血量 2、爆掉中範圍爆炸（1 顆子彈傷害）消除子彈，跟著本體發射 LV1 子彈' },
+    { id: 'C3', n: '列印肉盾無人機', desc: '每 8 秒在正前方補 1 台永久小飛機：擋子彈、血量 5、爆掉中範圍爆炸消除子彈，並讓本機 HP +2' },
     { id: 'C4', n: '無人機優化', desc: '左右小飛機的子彈 Power 跟著本體，最多到 LV3' },
     { id: 'C5', n: '列印加速', desc: '所有列印無人機的秒數 -4' },
     { id: 'C6', n: '飛機幫派', desc: '每有 1 台小飛機：速度 +10%、暴率 +5%、全體閃避 +5%（上限 50%），小飛機閃避＝本體' },
-    { id: 'C7', n: '列印世界', desc: '每 10 秒在左右外側再各補 1 台小飛機（左右各兩台），效果同左右小飛機' },
+    { id: 'C7', n: '列印世界', desc: '每 5 秒在左右外側再各補 1 台小飛機（左右各兩台），效果同左右小飛機' },
   ] },
   // 第 17 輪：伐木電鋸狗（圓鋸 R.orbit 環繞、R.saws 飛出去的圓鋸）
   { k: 'D', n: '伐木電鋸狗', i: '🪚', nodes: [
     { id: 'D1', n: '伐木派對', active: true, desc: '無敵 1.5 秒／CD 10 秒：把身邊環繞圓鋸 ×2 的數量噴發出去（至少 4 個），碰到螢幕邊緣會反彈、會消除敵人子彈，2 秒後飛回身邊環繞' },
     { id: 'D2', n: '圓鋸風暴', desc: '不再發射子彈，改成圓鋸環繞飛機（傷害 5＋5＝10）。Power 1：第一層順時針 2 個／2：再加第二層逆時針 1 個／3：3＋2 個／4：4＋2＋第三層順時針 1 個／5：4＋3＋2 個' },
     { id: 'D3', n: '居合斬', desc: '環繞圓鋸碰到敵人子彈，有 25% 機率消除' },
-    { id: 'D4', n: '圓鋸胎教', desc: '圓鋸打到敵人有 30% 機率噴出 1 個圓鋸（傷害 10），碰到螢幕邊緣會反彈，持續 3 秒' },
+    { id: 'D4', n: '圓鋸胎教', desc: '圓鋸打到敵人有 66% 機率噴出 1 個圓鋸（傷害 10），碰到螢幕邊緣會反彈，持續 6 秒' },
     { id: 'D5', n: '圓鋸颱風', desc: '環繞圓鋸轉速 +33%' },
-    { id: 'D6', n: '復仇者聯盟', desc: '飛機本體受到傷害時噴出 4 個圓鋸（傷害 10），碰到螢幕邊緣會反彈，持續 3 秒' },
+    { id: 'D6', n: '復仇者聯盟', desc: '飛機本體受到傷害時往四面八方噴出 8 個圓鋸（傷害 10），碰到螢幕邊緣會反彈，持續 6 秒' },
     { id: 'D7', n: '伐木工的體格', desc: '飛機最大 HP +1' },
   ] },
   // 第 17 輪：不孤單砲台（R.turrets，過關保留）
   { k: 'E', n: '不孤單砲台', i: '🎯', nodes: [
-    { id: 'E1', n: '砲台買1送1', active: true, desc: '無敵 1.5 秒／CD 20 秒：額外丟出 1 個永久砲台（不佔砲台放送的數量）' },
+    { id: 'E1', n: '砲台買1送1', active: true, desc: '無敵 1.5 秒／CD 20 秒：額外丟出 1 個永久砲台（不佔砲台放送的數量，沒有上限）' },
     { id: 'E2', n: '砲台放送', desc: '飛機不再發射子彈，改成往前丟出永久砲台：血量 2、會瞄準敵人發射一般子彈（固定 LV2）。Power 1～5 最多同時 2～6 台' },
     { id: 'E3', n: '砲台鍛鍊', desc: '全部砲台血量 +1' },
     { id: 'E4', n: '砲台復仇', desc: '砲台被打爆時爆炸，範圍傷害（1 顆子彈）並消除敵人子彈' },
-    { id: 'E5', n: '砲台富二代', desc: '砲台爆炸後有 50% 機率噴出 2 台新砲台' },
-    { id: 'E6', n: '砲台讀大學', desc: '每台砲台每 3 秒發射 1 枚追蹤飛彈（1 顆子彈傷害）' },
+    { id: 'E5', n: '砲台富二代', desc: '砲台爆炸後有 50% 機率噴出 2 台新砲台（不佔砲台放送的數量，沒有上限）' },
+    { id: 'E6', n: '砲台讀大學', desc: '每台砲台每 3 秒發射 1 枚追蹤飛彈（1 顆子彈傷害）；有開啟飛彈快遞體系時，享有莽撞、跨年、寄生的飛彈加成' },
     { id: 'E7', n: '砲台讀麻省理工', desc: '砲台的子彈與飛彈傷害 +1、暴率 +25%' },
   ] },
 ];
@@ -324,7 +324,7 @@ D.SKILLS = [
 D.SK = {
   missileCap: 160, beamCap: 260, beamSpeed: 380, missileSpeed: 210,
   partyN: 20, partyGap: 0.1, partyR: 46, partyDmg: 1, partyInv: 2,
-  autoGap: 0.6, autoDmg: 1, parasiteN: 3, parasiteDmg: 1,
+  autoGap: 0.6, autoDmg: 1, parasiteN: 5, parasiteDmg: 1,
   saleGap: 1, saleN: 5, saleDmg: 1, saleSpeed: 480,
   babyGap: 2, babyR: 30, babyDmg: 1, babyN: 6, babyKidDmg: 1, nyR: 14, nyDmg: 1,
   catCrit: 15, catCritDmg: 25, tunnelFlat: 1,   // 第 13 輪：薛丁格貓貓暴率 +15%、暴傷 +25%；量子穿隧＝紫光束傷害 +1（固定）
@@ -333,15 +333,15 @@ D.SK = {
   auraT: 3, auraR: 36, auraDmg: 1, auraTick: 0.25,
   beamBounce: 0, entangleBounce: 2, tradeGap: 1, tradeSide: 200, tradeLeg: 90,   // 量化交易：側飛速度、側飛距離（之後 90 度轉上）
   decoyInv: 1, decoyHp: 5, decoyDmg: 1, decoyMaxT: 12,
-  droneGap: 10, tankGap: 8, worldGap: 10, fastGap: 4, droneHp: 2, tankHp: 5, droneInv: 1,   /* 第 18 輪：無人機被打後無敵 1 秒（期間照樣擋子彈） */ droneR: 36, droneDmg: 1, droneLvMax: 3,
+  droneGap: 6, tankGap: 8, worldGap: 5, tankHeal: 2, fastGap: 4, droneHp: 2, tankHp: 5, droneInv: 1,   /* 第 18 輪：無人機被打後無敵 1 秒（期間照樣擋子彈） */ droneR: 36, droneDmg: 1, droneLvMax: 3,
 };
 // 第 17 輪：伐木電鋸狗。ORBIT[Power-1]＝每層幾個圓鋸（第 1、3 層順時針，第 2 層逆時針）
 Object.assign(D.SK, {
   sawUnits: 2, sawR: 5, orbitR: [22, 36, 50], orbitSpin: 4.5, typhoon: 1.33, sawHitGap: 0.1,
-  sawPartyInv: 1.5, sawPartyT: 2, sawPartyMin: 4, sawSpeed: 230, sawCap: 40,
-  iaiChance: 25, kidChance: 30, kidT: 3, kidHitGap: 0.4, avengerN: 4,
+  sawPartyInv: 1.5, sawPartyT: 2, sawPartyMin: 4, sawSpeed: 230, sawCap: 80,
+  iaiChance: 25, kidChance: 66, kidT: 6, kidHitGap: 0.4, avengerN: 8,
   // 不孤單砲台
-  turretHp: 2, turretCap: 14, turretGap: 0.8, turretFire: 0.32, turretLv: 2, turretThrow: 220,
+  turretHp: 2, turretGap: 0.8, turretFire: 0.32, turretLv: 2, turretThrow: 220,
   turretBoomR: 34, turretBoomDmg: 1, heirChance: 50, uniGap: 3, uniDmg: 1, mitDmg: 1, mitCrit: 25, partyTurretInv: 1.5,
 });
 D.ORBIT = [[2], [2, 1], [3, 2], [4, 2, 1], [4, 3, 2]];
@@ -350,6 +350,8 @@ D.DMG_SRC.E2 = '砲台子彈';
 // 第 19 輪：最多 2 台（price 依序是第 1、2 台），第 2 台用青色區分；ui＝血條／文字顏色
 D.MERC = { price: [30000, 10000000], revive: 30, aimChance: 0.3, ui: ['#ffcf3a', '#3fe0d0'],
   color: [{ dark: [46, 52, 64], mid: [122, 132, 148], hi: [255, 207, 58] }, { dark: [46, 52, 64], mid: [122, 132, 148], hi: [63, 224, 208] }] };
+// 第 20 輪：引擎噴火顏色（兩色交替閃），用來分辨本機藍／傭兵 1 紅／傭兵 2 綠
+D.FLAME = { me: ['#2f7bff', '#9fe0ff'], merc: [['#ff2a2a', '#ff9a7a'], ['#1fd65a', '#c4ff8a']] };
 D.DRONE_SLOTS = { L1: [-22, 6], R1: [22, 6], L2: [-40, 14], R2: [40, 14], F: [0, -30] };
 
 D.OTHER_GAMES = [
