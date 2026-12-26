@@ -1,7 +1,7 @@
 > ## 🎮 [立即遊玩《飛機旅行》](https://paw-sky-assault.vercel.app)
 >
-> **遊戲名稱：** 飛機旅行
-> **正式網址：** https://paw-sky-assault.vercel.app
+> **遊戲名稱：** 飛機旅行<br>
+> **正式網址：** https://paw-sky-assault.vercel.app<br>
 > **開發日期：** 2026-12-22 開始開發（最近更新 2026-12-26）
 
 # 飛機旅行 PLANE TRIP
