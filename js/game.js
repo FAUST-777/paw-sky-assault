@@ -62,7 +62,7 @@ game.eff = () => R ? { speed: effSpeed(), crit: effCrit(), dodge: effDodge(), dr
 // ---------------- 第 18 輪：傭兵 ----------------
 // 傭兵有自己一套「單機狀態」（位置、技能、計時、子彈、飛彈、圓鋸、砲台、無人機、假飛機、光環）。
 // 更新／繪製傭兵時把這些欄位跟 R 上的本機版本互換（asMerc），所有技能程式碼就能原封不動套用在傭兵身上。
-const CTX = ['pl', 'sk', 'st', 'tm', 'drones', 'party', 'aura', 'auraT', 'decoy', 'orbit', 'orbitKey', 'saws', 'sawParty', 'sawA', 'turrets', 'bullets', 'missiles'];
+const CTX = ['pl', 'sk', 'st', 'tm', 'drones', 'party', 'aura', 'auraT', 'decoy', 'orbit', 'orbitKey', 'saws', 'sawParty', 'sawA', 'turrets', 'bullets', 'missiles', 'minions', 'legion', 'bshield'];
 const swapCtx = M => { for (const k of CTX) { const v = R[k]; R[k] = M.c[k]; M.c[k] = v; } };
 // 第 19 輪：傭兵最多 2 台，R.mercs 陣列（i＝第幾台，對應存檔 S.mercs[i]）；R.inMerc＝目前換上來的那台
 function asMerc(M, fn) {
@@ -75,16 +75,16 @@ const liveMercs = () => R.mercs.filter(M => !M.dead);
 game.asMerc = asMerc; game.eachMerc = eachMerc;
 const mercCfg = i => (G.S && G.S.mercs && G.S.mercs[i]) || {};
 const mercNodes = i => { const k = mercCfg(i).tree; return k ? ((G.S && G.S.skillNodes) || []).filter(id => id[0] === k) : []; };
-const freshTm = () => ({ A2: 0.3, A5: 0.5, A6: 1, B6: 0.5, C2: 1, C3: 1, C7: 1, E2: 0.5 });
+const freshTm = () => ({ A2: 0.3, A5: 0.5, A6: 1, B6: 0.5, C2: 1, C3: 1, C7: 1, E2: 0.5, F6: SK.gymGap });
 function mkMerc(i, kept) {
   const st = game.stats(D.DEFAULT_LOADOUT);
   return { i, hp: st.hearts, maxHp: st.hearts, dead: false, revive: 0, cd: 2, tree: mercCfg(i).tree || '', c: {
     pl: { x: W / 2 + (i ? -44 : 44), y: H - 44, inv: 1, fire: 0.2, shield: 0 }, sk: new Set(mercNodes(i)), st, tm: freshTm(),
     drones: kept ? kept.drones : [], party: null, aura: 0, auraT: 0, decoy: null, orbit: [], orbitKey: '', saws: [], sawParty: 0, sawA: 0,
-    turrets: kept ? kept.turrets : [], bullets: [], missiles: [] } };
+    turrets: kept ? kept.turrets : [], bullets: [], missiles: [], minions: [], legion: 0, bshield: 0 } };
 }
 // 傭兵陣亡／換體系：清掉它身上的東西
-function mercClear(M) { Object.assign(M.c, { drones: [], turrets: [], saws: [], orbit: [], orbitKey: '', decoy: null, party: null, aura: 0, sawParty: 0, bullets: [], missiles: [], tm: freshTm() }); }
+function mercClear(M) { Object.assign(M.c, { drones: [], turrets: [], saws: [], orbit: [], orbitKey: '', decoy: null, party: null, aura: 0, sawParty: 0, bullets: [], missiles: [], minions: [], legion: 0, bshield: 0, tm: freshTm() }); }
 game.mercLook = (i = 0) => { const m = mercCfg(i).look; return m ? Object.fromEntries(D.PART_TYPES.map(({ k }) => [k, `${m}-${k}`])) : game.look(); };
 game.syncMerc = () => {
   if (!R || R.inMerc) return;
@@ -158,14 +158,14 @@ game.start = (stage = 1, keep) => {
     bullets: [], ebullets: [], enemies: [], drops: [], fx: [], texts: [], missiles: [], blasts: [],
     drones: keep && keep.drones ? keep.drones.map(d => Object.assign({}, d, { x: W / 2, y: H - 50 })) : [],
     turrets: keep && keep.turrets ? keep.turrets.map(q => Object.assign({}, q)) : [], saws: [], orbit: [], sawA: 0, sawParty: 0, clock: 0,
-    decoy: null, party: null, aura: 0, auraT: 0, flash: 0, mercs: [], inMerc: null,
-    tm: { A2: 0, A5: 0, A6: 0, B6: 0, C2: 1, C3: 1, C7: 1, E2: 0 },
+    decoy: null, party: null, aura: 0, auraT: 0, flash: 0, minions: keep && keep.minions ? keep.minions : [], legion: 0, bshield: keep && keep.bshield || 0, mercs: [], inMerc: null,
+    tm: { A2: 0, A5: 0, A6: 0, B6: 0, C2: 1, C3: 1, C7: 1, E2: 0, F6: SK.gymGap },
     t: 0, waveT: 1, phase: 'play', phaseT: 0, boss: null,
     skillCd: Array(D.SKILL_SLOTS).fill(0), kills: 0, shake: 0, sk: new Set(),
   };
   G.terrain.start();
   game.refreshSkills();
-  if (keep && keep.mercs) R.mercs.forEach(M => { const k = keep.mercs[M.i]; if (k) { M.c.drones = k.drones; M.c.turrets = k.turrets; } });   // 傭兵新一關直接復活、無人機砲台保留
+  if (keep && keep.mercs) R.mercs.forEach(M => { const k = keep.mercs[M.i]; if (k) { M.c.drones = k.drones; M.c.turrets = k.turrets; M.c.minions = k.minions; M.c.bshield = k.bshield; } });   // 傭兵新一關直接復活、無人機砲台保留
   if (keep) R.hp = Math.min(R.maxHp, keep.hp);
   G.paused = false;
 };
@@ -185,8 +185,8 @@ game.trainReset = () => {
   const T = R && R.train; if (!T) return;
   T.total = 0; T.time = 0; T.br = {};
   R.bullets = []; R.missiles = []; R.blasts = []; R.texts = []; R.party = null; R.aura = 0; R.decoy = null; R.drones = [];
-  R.saws = []; R.orbit = []; R.sawParty = 0; R.turrets = []; R.ebullets = [];
-  R.tm = { A2: 0, A5: 0, A6: 0, B6: 0, C2: 1, C3: 1, C7: 1, E2: 0 }; R.skillCd = Array(D.SKILL_SLOTS).fill(0); R.pl.fire = 0;
+  R.saws = []; R.orbit = []; R.sawParty = 0; R.turrets = []; R.ebullets = []; R.minions = []; R.legion = 0; R.bshield = 0;
+  R.tm = { A2: 0, A5: 0, A6: 0, B6: 0, C2: 1, C3: 1, C7: 1, E2: 0, F6: SK.gymGap }; R.skillCd = Array(D.SKILL_SLOTS).fill(0); R.pl.fire = 0;
   R.power = T.pw; R.pl.x = W / 2; R.pl.y = H - 50; trainSpawn();
 };
 game.trainSet = o => { const T = R && R.train; if (!T) return; Object.assign(T, o); T.run = false; game.trainReset(); };
@@ -194,9 +194,10 @@ game.trainRun = on => { const T = R && R.train; if (!T) return; if (on) game.tra
 
 const keepDrones = a => a.map(d => ({ slot: d.slot, hp: d.hp, max: d.max }));
 const keepTurrets = a => a.filter(q => q.hp > 0).map(q => ({ x: q.x, y: q.tyy != null ? q.tyy : q.y, hp: q.hp, max: q.max, src: q.src, ang: q.ang, fire: 0, mis: SK.uniGap }));
+const keepMinions = a => a.filter(q => q.hp > 0).map(q => ({ k: q.k, hp: q.hp, max: q.max, x: q.x, y: Math.max(H * 0.6, q.y), inv: 1, fire: Math.random() * SK.minionFire }));
 game.nextStage = () => {
-  const mercs = []; liveMercs().forEach(M => { mercs[M.i] = { drones: keepDrones(M.c.drones), turrets: keepTurrets(M.c.turrets) }; });
-  const k = { score: R.score, hp: Math.min(R.maxHp, R.hp + 1), power: R.power, drones: keepDrones(R.drones), turrets: keepTurrets(R.turrets), mercs };
+  const mercs = []; liveMercs().forEach(M => { mercs[M.i] = { drones: keepDrones(M.c.drones), turrets: keepTurrets(M.c.turrets), minions: keepMinions(M.c.minions), bshield: M.c.bshield }; });
+  const k = { score: R.score, hp: Math.min(R.maxHp, R.hp + 1), power: R.power, drones: keepDrones(R.drones), turrets: keepTurrets(R.turrets), minions: keepMinions(R.minions), bshield: R.bshield, mercs };
   game.start(R.stage + 1, k);
 };
 const hpMul = () => 1 + (R.stage - 1) * D.STAGE_HP_STEP;
@@ -253,8 +254,8 @@ function spawnBoss() {
 // ---------------- 傷害 ----------------
 // units＝幾顆子彈的傷害；beam＝紫光束（薛丁格貓貓加暴率暴傷）
 // 第 13 輪：flat＝額外固定傷害（量子穿隧 +1），一起乘 units
-function roll(units, beam, flat = 0, cadd = 0) {
-  let cr = effCrit() + cadd, cd = R.st.critDmg;
+function roll(units, beam, flat = 0, cadd = 0, cdadd = 0) {
+  let cr = effCrit() + cadd, cd = R.st.critDmg + cdadd;
   if (beam && has('B7')) { cr += SK.catCrit; cd += SK.catCritDmg; }
   const c = Math.random() * 100 < cr;
   return { dmg: Math.max(1, Math.round((R.st.dmg + flat) * units * (c ? cd / 100 : 1))), crit: c };
@@ -324,20 +325,22 @@ function firePlayer() {
 }
 const maxBounce = () => has('B3') ? SK.entangleBounce : 0;   // 第 13 輪：量子力學本身不反射，要量子糾纏才會折射／反彈
 function addBeam(bx, by, ang, o) {
-  if (R.bullets.length >= SK.beamCap && R.bullets.filter(b => b.beam).length >= SK.beamCap) return;   // 只算光束，砲台很多時子彈不會擠掉光束
+  const mn = !!(o && o.mn), cap = mn ? SK.minionBeamCap : SK.beamCap;   // 第 22 輪：召喚物的光束另外算上限，不擠掉本體的
+  if (R.bullets.length >= cap && R.bullets.filter(b => b.beam && !!b.mn === mn).length >= cap) return;   // 只算光束，砲台很多時子彈不會擠掉光束
   R.bullets.push(Object.assign({ beam: 1, x: bx, y: by, vx: Math.cos(ang) * SK.beamSpeed, vy: Math.sin(ang) * SK.beamSpeed, b: maxBounce(), n: 0, mul: 1, last: null, life: 4 }, o || {}));
 }
 // 反射一次：次數 -1、傷害 +1（量子糾纏），雙縫干涉多射一道反方向
 // 第 11 輪：每多彈射一次傷害 -70%（×SK.bounceMul），雙縫干涉多出來的光束再 -90%（×SK.slitMul）
 function bounced(b) {
   b.b--; b.n++; b.mul *= SK.bounceMul;
-  if (has('B4')) addBeam(b.x, b.y, Math.atan2(-b.vy, -b.vx), { b: b.b, n: b.n, mul: b.mul * SK.slitMul, last: b.last, tag: 'B4' });
+  if (has('B4')) addBeam(b.x, b.y, Math.atan2(-b.vy, -b.vx), { b: b.b, n: b.n, mul: b.mul * SK.slitMul, last: b.last, tag: 'B4', mn: b.mn, cadd: b.cadd, cdadd: b.cdadd });
 }
 // 第 20 輪：飛彈加成。砲台飛彈（E6）除了持有者自己的技能，也吃本機開啟的飛彈快遞體系（傭兵的砲台也算）
 const misHas = (id, tag) => has(id) || (tag === 'E6' && !!R.inMerc && R.inMerc.c.sk.has(id));
 function addMissile(mx, my, ang, sp, units, o) {
-  if (R.missiles.length >= SK.missileCap) return;
-  if (misHas('A4', o && o.tag)) sp *= SK.recklessSpeed;   // 第 12 輪：莽撞飛彈＝所有飛彈 +33% 速度
+  const bone = !!(o && o.bone), cap = bone ? SK.spearCap : SK.missileCap;   // 第 22 輪：骨矛另外算上限、不吃飛彈加成
+  if (R.missiles.length >= cap && R.missiles.filter(m => !!m.bone === bone).length >= cap) return;
+  if (!bone && misHas('A4', o && o.tag)) sp *= SK.recklessSpeed;   // 第 12 輪：莽撞飛彈＝所有飛彈 +33% 速度
   R.missiles.push(Object.assign({ x: mx, y: my, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp, sp, units, life: 3, age: 0, homing: false }, o || {}));
 }
 // 第 4 輪：敵方子彈統一 D.EBULLET 顏色
@@ -375,6 +378,7 @@ G.SKILL_FX = {
   B1: R => { shield(SK.auraT); R.aura = SK.auraT; R.auraT = 0; },
   D1: R => { shield(SK.sawPartyInv); sawParty(); },
   E1: R => { shield(SK.partyTurretInv); throwTurret(R.pl.x, R.pl.y - 10, R.pl.x + (Math.random() - 0.5) * 40, Math.max(40, R.pl.y - 90), 'E1'); },
+  F1: R => { shield(SK.legionInv); R.legion = SK.legionT; R.minions.forEach(q => { if (q.hp > 0) { q.hp = q.max; q.inv = SK.legionInv; } }); },
   C1: R => { shield(SK.decoyInv); R.decoy = { x: R.pl.x, y: R.pl.y - 10, ty: Math.max(70, R.pl.y - 120), hp: SK.decoyHp, t: 0 }; },
 };
 game.useSkill = i => {
@@ -410,6 +414,84 @@ function killEnemy(e) {
   if (r < D.DROP.heart) R.drops.push({ x: e.x, y: e.y, k: 'heart' });
   else if (r < D.DROP.heart + D.DROP.power + (e.d.big ? 0.5 : 0)) R.drops.push({ x: e.x, y: e.y, k: 'power' });
   if (misHas('A3', TAG)) for (let i = 0; i < SK.parasiteN; i++) addMissile(e.x, e.y, i * Math.PI * 2 / SK.parasiteN, 150, SK.parasiteDmg, { homing: true, tag: 'A3' });   // 飛彈寄生
+  necroKill(e);
+}
+// ---------------- 第 22 輪：死靈術式 ----------------
+// R.minions：k＝'F2'／'F4'／'F5'（D.MINION），每種最多 SK.minionMax 台；R.legion＝亡者軍團剩餘秒數；R.bshield＝骨骸盾牌數
+const minionMaxHp = () => SK.minionHp + (has('F6') ? SK.gymHp : 0);
+function addMinion(k, mx, my) {
+  if (R.minions.filter(q => q.k === k && q.hp > 0).length >= SK.minionMax) return;
+  const hp = minionMaxHp();
+  R.minions.push({ k, hp, max: hp, x: Math.max(8, Math.min(W - 8, mx)), y: Math.max(20, Math.min(H - 12, my)), inv: SK.minionInv, fire: Math.random() * SK.minionFire });
+  boom(mx, my, '#ffffff', 5);
+}
+// 殺死敵人時：每種已學的小飛機各生一台、噴骨矛
+function necroKill(e) {
+  for (const k in D.MINION) if (has(k)) addMinion(k, e.x + (Math.random() - 0.5) * 16, e.y + (Math.random() - 0.5) * 10);
+  if (has('F3')) for (let i = 0; i < SK.spearN; i++) addMissile(e.x, e.y, i * Math.PI * 2 / SK.spearN, SK.spearSpeed, SK.spearUnits, { homing: true, bone: 1, tag: 'F3', cadd: SK.spearCrit - effCrit() });
+}
+function hurtMinion(q) {
+  if (q.hp <= 0 || q.inv > 0) return;
+  q.hp--; q.inv = SK.minionInv; boom(q.x, q.y, '#ffffff', 4);
+  if (q.hp <= 0) { boom(q.x, q.y, '#c8b8ff', 10); if (has('F7')) R.bshield = Math.min(SK.bshieldMax, R.bshield + 1); }
+}
+function stepMinions(dt, fighting) {
+  R.legion = Math.max(0, R.legion - dt);
+  if (!has('F7')) R.bshield = 0;
+  const gym = has('F6'), max = minionMaxHp(), learned = Object.keys(D.MINION).filter(has);
+  if (fighting && gym && learned.length && (R.tm.F6 -= dt) <= 0) {   // 死靈健身房：補數量最少的那種 1 台
+    R.tm.F6 = SK.gymGap;
+    const n = k => R.minions.filter(q => q.k === k && q.hp > 0).length, k = learned.sort((a, b) => n(a) - n(b))[0];
+    addMinion(k, R.pl.x + (Math.random() - 0.5) * 60, R.pl.y - 20);
+  }
+  R.minions = R.minions.filter(q => q.hp > 0 && has(q.k));
+  if (!R.minions.length) return;
+  const foes = R.enemies.filter(e => !e.dead && onScreen(e)), bs = bossOn() ? R.boss : null, sp = D.BASE_MINION_SPEED * (gym ? SK.gymSpeed : 1);
+  const cadd = (gym ? SK.gymCrit : 0) + (R.legion > 0 ? SK.legionCrit : 0), cdadd = (gym ? SK.gymCritDmg : 0) + (R.legion > 0 ? SK.legionCritDmg : 0);
+  R.minions.forEach((q, i) => {
+    if (q.max !== max) { q.hp = Math.max(1, q.hp + max - q.max); q.max = max; }   // 學了／重置健身房
+    q.inv = Math.max(0, q.inv - dt);
+    if (q.tg && (q.tg.dead || q.tg.hp <= 0 || !onScreen(q.tg))) q.tg = null;
+    if (!q.tg && foes.length) q.tg = foes[Math.floor(Math.random() * foes.length)];   // 各自挑目標，自然分散
+    const col = (i * 7 % 24) / 23, tg = q.tg || bs, row = H * 0.58 + (i % 4) * 28;
+    const tx = q.tg ? q.tg.x : bs ? bs.x + (col - 0.5) * bs.w * 1.1 : 16 + col * (W - 32), ty = tg ? Math.min(H - 20, Math.max(row, tg.y + 60)) : row;
+    let vx = (tx - q.x) / 24, vy = (ty - q.y) / 24, ax = 0, ay = 0;
+    for (const b of R.ebullets) {   // 閃子彈（跟傭兵同一套算法）
+      const rx = q.x - b.x, ry = q.y - b.y; if (rx > 36 || rx < -36 || ry > 36 || ry < -36) continue;
+      const d = Math.hypot(rx, ry), bv = Math.hypot(b.vx, b.vy) || 1; if (d > 36 || d < 0.01 || ((b.vx * rx + b.vy * ry) / bv <= 0 && d > 12)) continue;
+      const w = (36 - d) / 36; let px = -b.vy / bv, py = b.vx / bv; if (px * rx + py * ry < 0) { px = -px; py = -py; }
+      ax += (px * 1.6 + rx / d * 0.6) * w; ay += (py * 1.6 + ry / d * 0.6) * w;
+    }
+    for (const e of foes) { const rx = q.x - e.x, ry = q.y - e.y, d = Math.hypot(rx, ry), far = 14 + Math.max(e.w, e.h) * 0.5; if (d < far && d > 0.01) { ax += rx / d * (far - d) / far * 2; ay += ry / d * (far - d) / far * 2; } }
+    for (const o of R.minions) { if (o === q) continue; const rx = q.x - o.x, ry = q.y - o.y; if (rx > 14 || rx < -14 || ry > 14 || ry < -14) continue; const d = Math.hypot(rx, ry) || 1; if (d < 14) { ax += rx / d * (14 - d) / 14 * 0.5; ay += ry / d * (14 - d) / 14 * 0.5; } }
+    let mx = vx + ax * 3, my = vy + ay * 3; const l = Math.hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
+    q.x = Math.max(8, Math.min(W - 8, q.x + mx * sp * dt)); q.y = Math.max(20, Math.min(H - 12, q.y + my * sp * dt));
+    for (const e of foes) if (hitBox(q, e.x, e.y, e.w * 0.7 + 4, e.h * 0.7 + 4)) { hurtMinion(q); break; }
+    if (bs && hitBox(q, bs.x, bs.y, bs.w * 0.7, bs.h * 0.7)) hurtMinion(q);
+    if (fighting && tg && q.hp > 0 && (q.fire -= dt) <= 0) {
+      q.fire = SK.minionFire; const lv = R.legion > 0 ? SK.legionLv : D.MINION[q.k].lv;
+      for (let j = 0; j < lv; j++) addBeam(q.x + (j - (lv - 1) / 2) * 4, q.y - 9, -Math.PI / 2, { tag: q.k, mn: 1, cadd, cdadd });
+    }
+  });
+}
+// 敵人子彈：骨骸盾牌（靠近本體就用掉一個）、召喚物
+function necroBlock(b) {
+  if (R.bshield > 0 && R.pl.shield <= 0 && R.pl.inv <= 0 && Math.hypot(b.x - R.pl.x, b.y - R.pl.y) < SK.bshieldR) { R.bshield--; boom(b.x, b.y, '#ffffff', 5); return true; }
+  for (const q of R.minions) if (q.hp > 0 && Math.abs(b.x - q.x) < 5 && Math.abs(b.y - q.y) < 5) { hurtMinion(q); return true; }
+  return false;
+}
+function drawMinions() {
+  R.minions.forEach(q => {
+    if (q.hp <= 0 || (q.inv > 0 && Math.floor(q.inv * 15) % 2)) return;
+    const qx = Math.round(q.x), qy = Math.round(q.y);
+    if (R.legion > 0) { x.globalAlpha = 0.35; x.fillStyle = '#8a5cff'; x.beginPath(); x.arc(qx, qy, 10, 0, Math.PI * 2); x.fill(); x.globalAlpha = 1; }
+    x.drawImage(A.bonePlane(D.MINION[q.k].model), qx - 9, qy - 8, 18, 16);
+    if (q.max > 1) for (let i = 0; i < q.max; i++) { x.fillStyle = i < q.hp ? '#ffffff' : '#12002b'; x.fillRect(qx - q.max + i * 2, qy + 9, 1, 2); }
+  });
+  for (let i = 0; i < R.bshield; i++) {   // 骨骸盾牌
+    const a = R.clock * 2.4 + i * Math.PI * 2 / R.bshield, sx = Math.round(R.pl.x + Math.cos(a) * SK.bshieldR), sy = Math.round(R.pl.y + Math.sin(a) * SK.bshieldR);
+    x.fillStyle = '#12002b'; x.fillRect(sx - 3, sy - 3, 6, 7); x.fillStyle = '#f4f1e4'; x.fillRect(sx - 2, sy - 2, 4, 4); x.fillRect(sx - 1, sy + 2, 2, 1); x.fillStyle = '#6a3dff'; x.fillRect(sx - 1, sy - 1, 1, 1); x.fillRect(sx + 1, sy - 1, 1, 1);
+  }
 }
 function dronePos(d, p) { const o = D.DRONE_SLOTS[d.slot]; return [p.x + o[0], p.y + o[1]]; }
 function addDrones(slots, hp) {
@@ -556,6 +638,7 @@ function stepSkills(dt) {
   }
   stepSaws(dt, fighting);
   stepTurrets(dt, fighting);
+  stepMinions(dt, fighting);
   // 飛彈派對
   if (R.party) {
     R.party.next -= dt;
@@ -589,7 +672,7 @@ function stepSkills(dt) {
   // 第 11 輪：filter 途中新生的飛彈（懷孕飛彈的小飛彈、寄生飛彈）先放進新陣列，最後再接回去（以前會被 filter 的結果蓋掉）
   const oldM = R.missiles; R.missiles = [];
   const keepM = oldM.filter(m => {
-    const ny = misHas('A7', m.tag);
+    const ny = !m.bone && misHas('A7', m.tag);
     m.life -= dt; m.age += dt;
     if (m.homing && m.age > 0.12) {
       const tg = nearest(m.x, m.y);
@@ -605,7 +688,7 @@ function stepSkills(dt) {
     if (bossOn() && hitBox(m, R.boss.x, R.boss.y, R.boss.w * 0.75, R.boss.h * 0.75)) { hurtBoss(roll(m.units, false, m.flat || 0, m.cadd || 0), m.x, m.y); if (ny) explode(m.x, m.y, SK.nyR, SK.nyDmg, false, 'A7'); return false; }
     return m.life > 0 && m.y > -30 && m.y < H + 30 && m.x > -30 && m.x < W + 30;
   });
-  R.missiles = keepM.concat(R.missiles).slice(0, SK.missileCap);
+  let nb = 0, nm = 0; R.missiles = keepM.concat(R.missiles).filter(m => m.bone ? nb++ < SK.spearCap : nm++ < SK.missileCap);
 }
 
 // 第 18 輪：子彈移動＋打敵人包成函式，本機跑一次、傭兵（asMerc）再跑一次
@@ -628,16 +711,17 @@ function stepBullets(dt) {
     }
     return b.life > 0 && b.y > -10 && b.y < H + 10 && b.x > -10 && b.x < W + 10;
   });
-  R.bullets = keepB.concat(R.bullets.slice(0, Math.max(0, SK.beamCap - keepB.filter(b => b.beam).length)));
+  R.bullets = keepB.concat(R.bullets.slice(0, Math.max(0, SK.beamCap + SK.minionBeamCap - keepB.filter(b => b.beam).length)));
 
   // 子彈打敵人（紫光束：打到後折射向附近敵人）
+  const foes = R.enemies.filter(e => !e.dead && onScreen(e));   // 第 22 輪：先挑出打得到的，光束很多時省運算
   R.bullets.forEach(b => {
     if (b.used) return;
     let tg = null;
-    for (const e of R.enemies) { if (e.dead || e === b.last || !onScreen(e) || !hitBox(b, e.x, e.y, e.w * 0.85, e.h * 0.85)) continue; tg = e; break; }
+    for (const e of foes) { if (e.dead || e === b.last || !hitBox(b, e.x, e.y, e.w * 0.85, e.h * 0.85)) continue; tg = e; break; }
     if (!tg && bossOn() && R.boss !== b.last && hitBox(b, R.boss.x, R.boss.y, R.boss.w * 0.8, R.boss.h * 0.8)) tg = R.boss;
     if (!tg) return;
-    const h = b.beam ? roll(b.mul, true, has('B5') ? SK.tunnelFlat : 0) : roll(1, false, b.flat || 0, b.cadd || 0);
+    const h = b.beam ? roll(b.mul, true, has('B5') ? SK.tunnelFlat : 0, b.cadd || 0, b.cdadd || 0) : roll(1, false, b.flat || 0, b.cadd || 0);
     TAG = b.tag || (b.beam ? 'B2' : 'gun');
     if (tg === R.boss) { hurtBoss(h, b.x, b.y); if (Math.random() < 0.3) boom(b.x, b.y, '#fff', 2); }
     else hurtEnemy(tg, h);
@@ -760,6 +844,7 @@ function tankHeal() {
   R.hp += n; popText(me.x, me.y - 16, '+' + n + '❤', '#ff3b3b');
 }
 function blockShot(b) {
+  if (necroBlock(b)) return true;
   const dc = R.decoy;
   if (dc && dc.hp > 0 && Math.abs(b.x - dc.x) < 12 && Math.abs(b.y - dc.y) < 12) { dc.hp--; boom(b.x, b.y, '#ffffff', 3); return true; }
   const gang = has('C6');
@@ -799,6 +884,11 @@ function txt(s, tx, ty, size, col, align) {
   x.fillStyle = col; x.fillText(s, px, py);
 }
 function drawMissile(m) {
+  if (m.bone) {   // 骨矛：白色長骨
+    x.save(); x.translate(m.x, m.y); x.rotate(Math.atan2(m.vy, m.vx));
+    x.fillStyle = '#12002b'; x.fillRect(-7, -2, 15, 4); x.fillStyle = '#f4f1e4'; x.fillRect(-6, -1, 12, 2); x.fillRect(-7, -2, 2, 4); x.fillStyle = '#c8b8ff'; x.fillRect(5, -1, 3, 2);
+    x.restore(); return;
+  }
   const a = Math.atan2(m.vy, m.vx), L = m.big ? 7 : m.small ? 4 : 5, w = m.big ? 3 : 2;
   x.save(); x.translate(m.x, m.y); x.rotate(a);
   x.fillStyle = '#12002b'; x.fillRect(-L - 1, -w / 2 - 1, L * 2 + 2, w + 2);
@@ -850,6 +940,7 @@ function drawBody(plane, M) {
     x.drawImage(plane, dx - 8, dy - 7, 17, 15);
     for (let i = 0; i < d.max; i++) { x.fillStyle = i < d.hp ? '#00e5ff' : '#12002b'; x.fillRect(dx - d.max + i * 2, dy + 9, 1, 2); }
   });
+  drawMinions();
   if (R.orbit.length && R.sawParty <= 0 && has('D2')) R.orbit.forEach(w => drawSaw(w.x, w.y, w.rot, 0));
   R.saws.forEach(w => drawSaw(w.x, w.y, w.rot, w.party ? 1 : 2));
   if (R.phase !== 'over' && !(p.inv > 0 && Math.floor(p.inv * 15) % 2)) {

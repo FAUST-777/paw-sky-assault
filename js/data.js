@@ -311,6 +311,16 @@ D.TREES = [
     { id: 'E6', n: '砲台讀大學', desc: '每台砲台每 3 秒發射 1 枚追蹤飛彈（1 顆子彈傷害）；有開啟飛彈快遞體系時，享有莽撞、跨年、寄生的飛彈加成' },
     { id: 'E7', n: '砲台讀麻省理工', desc: '砲台的子彈與飛彈傷害 +1、暴率 +25%' },
   ] },
+  // 第 22 輪：死靈術式（R.minions 召喚小飛機、R.missiles 裡 bone:1＝骨矛、R.bshield 骨骸盾牌）
+  { k: 'F', n: '死靈術式', i: '💀', nodes: [
+    { id: 'F1', n: '亡者軍團', active: true, desc: '無敵 2 秒／CD 20 秒：全部召喚物 HP 補滿並無敵 2 秒；5 秒內召喚物子彈提升到 LV5、暴率 +50%、暴傷 +100%' },
+    { id: 'F2', n: '骷髏飛機', desc: '任意方式殺死敵人，會在屍體上生出 1 台白色 P-38 小飛機：HP 1、最多 8 台，自動閃子彈並發射 LV3 紫光束' },
+    { id: 'F3', n: '屍暴骨矛', desc: '任意方式殺死敵人，會在屍體上噴出 8 根追蹤骨矛，每根傷害 15、暴率 25%' },
+    { id: 'F4', n: '幽靈飛機', desc: '任意方式殺死敵人，會在屍體上生出 1 台白色 F-14 小飛機：HP 1、最多 8 台，自動閃子彈並發射 LV3 紫光束' },
+    { id: 'F5', n: '亡靈飛機', desc: '任意方式殺死敵人，會在屍體上生出 1 台白色 SR-71 小飛機：HP 1、最多 8 台，自動閃子彈並發射 LV4 紫光束' },
+    { id: 'F6', n: '死靈健身房', desc: '全部召喚物 HP +2、移動速度 +15%、暴率 +15%、暴傷 +50%；沒殺敵人也會每 7 秒補 1 台，直到已學會的每種都有 8 台' },
+    { id: 'F7', n: '飛機墳場風暴', desc: '每個死掉的召喚物會變成 1 個骨骸盾牌圍繞本機，最多 10 個，每個可以擋 1 次子彈' },
+  ] },
 ];
 // 主動技能（技能欄位用）：id 對應 D.TREES 的節點，效果在 game.js 的 G.SKILL_FX
 D.SKILLS = [
@@ -319,6 +329,7 @@ D.SKILLS = [
   { id: 'C1', n: '印出假體', i: '🖨', cd: 24, cost: 0 },
   { id: 'D1', n: '伐木派對', i: '🪚', cd: 10, cost: 0 },
   { id: 'E1', n: '砲台買1送1', i: '🎯', cd: 20, cost: 0 },
+  { id: 'F1', n: '亡者軍團', i: '💀', cd: 20, cost: 0 },
 ];
 // 技能數值
 D.SK = {
@@ -346,6 +357,16 @@ Object.assign(D.SK, {
 });
 D.ORBIT = [[2], [2, 1], [3, 2], [4, 2, 1], [4, 3, 2]];
 D.DMG_SRC.E2 = '砲台子彈';
+// 第 22 輪：死靈術式。MINION[技能]＝機型外觀與紫光束等級；minionFire＝召喚物射擊間隔（秒）
+D.BASE_MINION_SPEED = 120;   // 跟傭兵基礎速度一樣
+D.MINION = { F2: { model: 'p38', lv: 3 }, F4: { model: 'f14', lv: 3 }, F5: { model: 'sr71', lv: 4 } };
+Object.assign(D.SK, {
+  minionMax: 8, minionHp: 1, minionFire: 0.6, minionInv: 0.5, minionBeamCap: 400,
+  legionInv: 2, legionT: 5, legionLv: 5, legionCrit: 50, legionCritDmg: 100,
+  spearN: 8, spearUnits: 3, spearCrit: 25, spearSpeed: 230, spearCap: 120,
+  gymHp: 2, gymSpeed: 1.15, gymCrit: 15, gymCritDmg: 50, gymGap: 7,
+  bshieldMax: 10, bshieldR: 20,
+});
 // 第 18 輪：傭兵。能力值一律基礎（D.DEFAULT_LOADOUT），外觀用本機有的機型，顏色強制改成鐵灰＋金（不會跟本機搞混）
 // 第 19 輪：最多 2 台（price 依序是第 1、2 台），第 2 台用青色區分；ui＝血條／文字顏色
 D.MERC = { price: [30000, 10000000], revive: 30, aimChance: 0.3, ui: ['#ffcf3a', '#3fe0d0'],

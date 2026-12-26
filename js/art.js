@@ -450,6 +450,22 @@ A.mercPlane = (lo, n = 0) => {
   mercCache.set(key, c);
   return c;
 };
+// 第 22 輪：死靈召喚物＝整架漂白的小飛機
+const boneCache = {};
+A.bonePlane = model => {
+  if (boneCache[model]) return boneCache[model];
+  const src = A.plane(Object.fromEntries(G.D.PART_TYPES.map(({ k }) => [k, `${model}-${k}`]))), c = document.createElement('canvas'); c.width = src.width; c.height = src.height;
+  const x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  const img = x.getImageData(0, 0, c.width, c.height), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (!d[i + 3]) continue;
+    const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255;
+    if (l < 0.1) continue;   // 外框（SR-71 本來就很黑，門檻比傭兵低）
+    const v = Math.min(255, 175 + l * 130); d[i] = v; d[i + 1] = v; d[i + 2] = Math.min(255, v + 8);
+  }
+  x.putImageData(img, 0, 0);
+  return boneCache[model] = c;
+};
 A.plane = lo => {
   const key = [lo.nose, lo.body, lo.wing, lo.tail].join(':');
   if (planeCache.has(key)) return planeCache.get(key);
